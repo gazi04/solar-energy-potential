@@ -1,0 +1,230 @@
+{
+  "pvgis_gr_all_zero": true,
+  "pvgis_reconstructed_hours": 0,
+  "alignment": {
+    "lag_corr_before": {
+      "-2": 0.8671381582184693,
+      "-1": 0.9387037848706741,
+      "0": 0.9260181993092234,
+      "1": 0.8328970691442062,
+      "2": 0.6778684422149729
+    },
+    "lag_corr_after": {
+      "-2": 0.7264843139187869,
+      "-1": 0.8671381582184693,
+      "0": 0.9387037848706741,
+      "1": 0.9260178108185981,
+      "2": 0.8328961772904838
+    },
+    "best_lag_before": -1,
+    "best_lag_after": 0,
+    "mean_peak_hour_utc": {
+      "pvgis": 10.3,
+      "era5": 9.98
+    },
+    "rows": 166535
+  },
+  "value_checks": {
+    "negative_radiation": 0,
+    "radiation_at_night": 0,
+    "above_physical_limit": 0,
+    "diffuse_above_global": 0,
+    "temperature_out_of_range": 0,
+    "humidity_out_of_range": 0,
+    "cloud_out_of_range": 0,
+    "negative_wind": 0,
+    "stuck_ghi": 0,
+    "duplicate_hours": 0,
+    "missing_hours": 0
+  },
+  "gap_sensitivity": {
+    "0": {
+      "hours": 3410,
+      "mean_ghi_era5": 64.9
+    },
+    "0.5": {
+      "hours": 2354,
+      "mean_ghi_era5": 85.8
+    },
+    "1": {
+      "hours": 1472,
+      "mean_ghi_era5": 123.9
+    },
+    "2": {
+      "hours": 530,
+      "mean_ghi_era5": 299.8
+    },
+    "3": {
+      "hours": 495,
+      "mean_ghi_era5": 318.3
+    },
+    "5": {
+      "hours": 438,
+      "mean_ghi_era5": 352.1
+    },
+    "10": {
+      "hours": 396,
+      "mean_ghi_era5": 381.0
+    }
+  },
+  "fill_validation": {
+    "n_hours": 500,
+    "seed": 0,
+    "ghi": {
+      "rmse": 83.31,
+      "bias": -12.41,
+      "mean_true": 403.69,
+      "rmse_pct_of_mean": 20.64
+    },
+    "p_w": {
+      "rmse": 336.7,
+      "bias": -58.98,
+      "mean_true": 1552.92,
+      "rmse_pct_of_mean": 21.68
+    }
+  },
+  "gaps": {
+    "threshold_deg": 5.0,
+    "hours": 438,
+    "days_with_gap": 227,
+    "runs_by_length": {
+      "1": 220,
+      "2": 18,
+      "3": 7,
+      "4": 4,
+      "5": 1,
+      "6": 2,
+      "7": 1,
+      "8": 2,
+      "9": 1,
+      "10": 2,
+      "12": 4,
+      "14": 2
+    },
+    "filled_hours": 256,
+    "still_nan_hours": 182,
+    "tilt35_nonzero_in_gap": 0,
+    "per_year": {
+      "2005": {
+        "gap_hours": 14,
+        "filled_hours": 6
+      },
+      "2006": {
+        "gap_hours": 14,
+        "filled_hours": 11
+      },
+      "2007": {
+        "gap_hours": 6,
+        "filled_hours": 6
+      },
+      "2008": {
+        "gap_hours": 85,
+        "filled_hours": 11
+      },
+      "2009": {
+        "gap_hours": 111,
+        "filled_hours": 54
+      },
+      "2010": {
+        "gap_hours": 6,
+        "filled_hours": 6
+      },
+      "2011": {
+        "gap_hours": 17,
+        "filled_hours": 17
+      },
+      "2012": {
+        "gap_hours": 10,
+        "filled_hours": 10
+      },
+      "2013": {
+        "gap_hours": 19,
+        "filled_hours": 15
+      },
+      "2014": {
+        "gap_hours": 20,
+        "filled_hours": 14
+      },
+      "2015": {
+        "gap_hours": 11,
+        "filled_hours": 11
+      },
+      "2016": {
+        "gap_hours": 41,
+        "filled_hours": 21
+      },
+      "2017": {
+        "gap_hours": 24,
+        "filled_hours": 24
+      },
+      "2018": {
+        "gap_hours": 17,
+        "filled_hours": 13
+      },
+      "2019": {
+        "gap_hours": 12,
+        "filled_hours": 12
+      },
+      "2020": {
+        "gap_hours": 2,
+        "filled_hours": 2
+      },
+      "2021": {
+        "gap_hours": 8,
+        "filled_hours": 8
+      },
+      "2022": {
+        "gap_hours": 12,
+        "filled_hours": 6
+      },
+      "2023": {
+        "gap_hours": 9,
+        "filled_hours": 9
+      }
+    }
+  },
+  "daily": {
+    "days": 6939,
+    "incomplete_days": 26,
+    "incomplete_dates": [
+      "2005-04-18",
+      "2006-05-18",
+      "2008-01-22",
+      "2008-01-23",
+      "2008-02-12",
+      "2008-03-01",
+      "2008-03-06",
+      "2008-05-16",
+      "2008-05-17",
+      "2008-05-18",
+      "2008-05-19",
+      "2009-01-02",
+      "2009-04-18",
+      "2009-04-19",
+      "2009-04-20",
+      "2009-07-21",
+      "2009-08-15",
+      "2009-08-16",
+      "2013-08-18",
+      "2014-12-02",
+      "2016-10-15",
+      "2016-10-16",
+      "2016-10-17",
+      "2018-07-11",
+      "2022-06-28",
+      "2022-06-29"
+    ]
+  },
+  "yearly_kwh": {
+    "e_kwh": {
+      "raw_zeros": 5617.9,
+      "gap_filled": 5634.1,
+      "complete_day_mean": 5647.5
+    },
+    "e35_kwh": {
+      "raw_zeros": 6488.2,
+      "gap_filled": 6507.2,
+      "complete_day_mean": 6522.9
+    }
+  }
+}

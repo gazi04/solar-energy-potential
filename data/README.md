@@ -67,12 +67,46 @@ ERA5 is a 0.25° grid; the nearest grid point is 42.5° N, 21.5° E (513 m).
 
 They occur as 14 full days (2005-04-18, 2008-01-23, 2008-03-01, 2008-03-06, 2008-05-17/18/19, 2009-04-18/19, 2009-08-15/16, 2014-12-02, 2016-10-16/17) plus scattered single hours (226 days have at least one). 2008 (85 h) and 2009 (111 h) are worst. The same hours are zero in the `tilt35` file. Impact: yearly totals about 0.5 % too low; the 14 days would look like 0 kWh days.
 
-Detection: our computed sun elevation > ~1° while `H_sun == 0`. Handling is part of the cleaning step (milestone M1).
+Detection: our computed sun elevation > 5° while `H_sun == 0`. (Below about 2° PVGIS also reports `H_sun = 0` at ordinary sunrise/sunset, so a lower threshold would give false alarms.) Handled by `solar_gjilan.clean`, see Processed files below. (With pvlib's elevation the rule finds 438 hours.)
+
+## Processed files (`processed/`)
+
+Built offline from `raw/` by `uv run python -m solar_gjilan.clean`. Load them with `clean.load_hourly()` and `clean.load_daily()`.
+
+| File | Content |
+|---|---|
+| `hourly_2005_2023.csv` | 166,535 rows, one per UTC hour [HH:00, HH+1:00), index `time` (ISO, `Z`) |
+| `daily_2005_2023.csv` | 6,939 local days (Europe/Belgrade, days with ≥ 23 rows), index `date` |
+| `quality_report.json` | alignment lag correlations, value-check counts, gap sensitivity per threshold, gap runs and per-year counts, fill validation, incomplete dates, yearly kWh three ways |
+
+**Time key.** PVGIS `HH:10` is mapped to `HH`. Open-Meteo `HH+1:00`, the mean of the preceding hour, is also mapped to `HH`. The last hour (2023-12-31 23:00 UTC) has no Open-Meteo partner and is dropped by the inner join; it is 1 Jan 2024 in local time anyway.
+
+**Hourly columns**
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `ghi`, `bhi`, `dhi` | W/m² | PVGIS global, beam, diffuse on a horizontal plane (NaN in unfilled gaps) |
+| `p_w` | W | PVGIS PV power, flat 5 kWp |
+| `poa35`, `p35_w` | W/m², W | PVGIS 35° reference (validation only, same gap mask) |
+| `sun_height_pvgis`, `t2m_pvgis`, `ws10m_pvgis` | °, °C, m/s | PVGIS sun height, temperature, wind |
+| `ghi_era5`, `bhi_era5`, `dhi_era5` | W/m² | Open-Meteo ERA5 radiation (hour mean) |
+| `temp_era5`, `rh_era5`, `cloud_era5`, `wind_era5` | °C, %, %, m/s | ERA5 weather (wind converted from km/h) |
+| `elevation`, `solar_time`, `declination` | °, h, ° | our sun position (pvlib) at the PVGIS stamp HH:10 |
+| `g0` | W/m² | extraterrestrial irradiance on a horizontal plane |
+| `qc_flag` | bool | any value check violated (none in this data) |
+| `pvgis_gap` | bool | zero-filled PVGIS gap (elevation > 5° and `sun_height == 0`) |
+| `filled` | bool | gap hour filled by interpolating the clearness ratio k = X / g0 |
+
+**Gap handling.** Gaps of ≤ 2 h are filled when the hours on both sides are valid. If one neighbour is night, k of the daylight neighbour is held constant. Of the 438 gap hours, 256 are filled and 182 (26 runs of 3–14 h) stay NaN. Fill error on 500 hidden real hours: RMSE ≈ 21 % of the mean.
+
+**Daily columns:** `e_kwh`, `e35_kwh` (kWh), `h_kwh_m2`, `h0_kwh_m2` (kWh/m²), `kt_daily = h/h0`, daylight means `temp_era5_day`, `cloud_era5_day`, `wind_era5_day`, `rh_era5_day`, `n_gap_hours`, `n_filled_hours`, `complete` (no NaN daylight hour; 26 days are False). The 9 full-gap days (no valid hour at sun > 5°) have NaN `e_kwh`, `h_kwh_m2`, `e35_kwh`, `kt_daily` instead of a false 0. Energies are left Riemann sums (Σ X · 1 h).
+
+**Yearly kWh, flat 5 kWp** (÷ 19 years): raw zeros 5,618 · gap-filled 5,634 · complete-day mean 5,648 (+0.5 %). At 35°: 6,488 · 6,507 · 6,523.
 
 ## Plausibility checks passed
 
 - No negative values, no radiation at night, GHI never above extraterrestrial irradiance (max ratio 0.94).
-- Sun height matches the textbook formula within 0.35° on average.
+- Sun height matches the textbook formula within 0.35° on average (M0 check, Cooper/Milne at HH:00). M1 with pvlib SPA at the true stamp HH:10: mean error 0.10°, max 0.39° over 80,139 daylight hours.
 - No stuck (repeated) values; weather within plausible ranges (−21 to 41 °C).
 - Yearly GHI 1,466 kWh/m² (±3.5 % between years).
 - PVGIS vs Open-Meteo daily GHI: r = 0.94, Open-Meteo +1.5 % per year but +10–15 % in winter (PVGIS preferred for radiation).
@@ -82,4 +116,4 @@ Detection: our computed sun elevation > ~1° while `H_sun == 0`. Handling is par
 
 - PVGIS values come from satellite images and a PV model, not from a metered panel.
 - ERA5 is a reanalysis (a weather model constrained by observations), not station measurements.
-- PVGIS (`HH:10`) and Open-Meteo (`HH:00`, mean of the preceding hour) use different time stamps; they are aligned before joining (milestone M1).
+- PVGIS (`HH:10`) and Open-Meteo (`HH:00`, mean of the preceding hour) use different time stamps; `clean.py` aligns them (lag-correlation peak moves from −1 h to 0 h). About 20 min of offset remains (point at HH:10 vs hour mean centred at HH:30).
