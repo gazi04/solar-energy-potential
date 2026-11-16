@@ -6,7 +6,7 @@ Course project for *Mathematics for Machine Learning* (MSc Control Systems and A
 
 Main question: **how much electricity would solar panels produce on a house in Gjilan (42.46° N, 21.47° E), and how should they be installed to produce the most?**
 
-The course math (trigonometry, derivatives, Newton's method, numerical integration, optimization, least squares, probability) is implemented by hand in NumPy on 19 years of real hourly data; SciPy and scikit-learn are used only to verify the results.
+The course math (trigonometry, derivatives, Newton's method, numerical integration, optimization, least squares, probability) is applied to 19 years of real hourly data using pvlib, NumPy, SciPy and scikit-learn.
 
 ## Data
 
@@ -15,7 +15,7 @@ The course math (trigonometry, derivatives, Newton's method, numerical integrati
 | [PVGIS-SARAH3](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en) (EU JRC) | hourly beam/diffuse irradiance, sun height, modelled PV power (5 kWp, 14 % loss), flat and 35° tilt; official PVcalc estimate | 2005–2023 |
 | [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api) ERA5 | hourly temperature, humidity, cloud cover, wind, radiation | 2005–2023 |
 
-166,536 hourly rows per source; no missing rows, no NaNs, but 437 daylight hours where PVGIS stores missing satellite data as 0 (handled in cleaning; see [data/README.md](data/README.md#known-issues)). Raw data is about 25 MB in `data/raw/`. File roles, columns and units: [data/README.md](data/README.md).
+166,536 hourly rows per source; no missing rows, no NaNs, but 437 daylight hours (438 with the pvlib elevation used in cleaning) where PVGIS stores missing satellite data as 0 (handled in cleaning; see [data/README.md](data/README.md#known-issues)). Raw data is about 25 MB in `data/raw/`. File roles, columns and units: [data/README.md](data/README.md).
 
 ## Setup
 
@@ -37,16 +37,19 @@ uv run python -m ipykernel install --user --name solar_energy_potential_in_gjila
 ## Usage
 
 ```bash
-uv run python scripts/make_figures.py     # regenerate reports/figures/*.png
+uv run python -m solar_gjilan.clean       # build data/processed/ (offline)
+uv run python scripts/make_figures.py     # regenerate reports/figures/*.png (fig01–fig09)
 uv run jupyter lab                        # open notebooks/
 uv run pytest                             # tests (offline)
+uvx basedpyright --pythonpath .venv/bin/python   # type check (0 errors)
 ```
 
 Slides (Marp markdown):
 
 ```bash
 npx @marp-team/marp-cli --no-stdin reports/slides/hw1_idea.md --html -o reports/slides/hw1_idea.html
-npx @marp-team/marp-cli --no-stdin reports/slides/hw1_idea.md --pdf --allow-local-files   # needs Chromium/Chrome
+CHROME_PATH=/usr/bin/brave npx @marp-team/marp-cli --no-stdin reports/slides/hw1_idea.md --pdf --allow-local-files   # needs a Chromium-based browser
+npx @marp-team/marp-cli --no-stdin reports/slides/hw2_v1.md --html -o reports/slides/hw2_v1.html
 ```
 
 ## Layout
@@ -63,4 +66,4 @@ docs/               project context, roadmap, milestone plans
 
 ## Status
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). M0 (setup, data, first plots, idea slides) is done.
+See [docs/ROADMAP.md](docs/ROADMAP.md). M0 (setup, data, first plots, idea slides) and M1 (sun geometry, Newton sunrise/sunset, derivatives, cleaned data in `data/processed/`, notebook `01_sun_geometry_and_cleaning`, HW2 slides) are done. Next: M2 (panel power and numerical integration).
