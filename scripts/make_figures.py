@@ -1,4 +1,4 @@
-"""Regenerate all M0–M2 figures into reports/figures/ from cached data.
+"""Regenerate all M0–M3 figures into reports/figures/ from cached data.
 
     uv run python scripts/make_figures.py
 """
@@ -8,7 +8,8 @@ import matplotlib
 matplotlib.use("Agg")
 
 from solar_gjilan import config as cfg  # noqa: E402
-from solar_gjilan import clean, data, energy, plots  # noqa: E402
+from solar_gjilan import clean, data, energy, model, optimize, plots  # noqa: E402
+from solar_gjilan import probability as prob  # noqa: E402
 
 FIGURE_YEAR = 2023
 
@@ -23,6 +24,8 @@ def main() -> None:
     winter = data.sunniest_day(flat, FIGURE_YEAR, 12)
     print(f"sunniest June day: {summer:%Y-%m-%d}, sunniest December day: {winter:%Y-%m-%d}")
 
+    ds = model.daily_dataset(hourly, daily)
+    cal = prob.calibrate(ds)
     figures = {
         "fig01_summer_vs_winter_day": plots.summer_vs_winter_day(flat, summer, winter),
         "fig02_monthly_energy": plots.monthly_energy(flat, tilted, cfg.REF_TILT),
@@ -39,6 +42,11 @@ def main() -> None:
         "fig11_poa_validation": plots.poa_validation(hourly),
         "fig12_integration_error": plots.integration_error(),
         "fig13_yearly_energy": plots.yearly_energy(energy.validation(hourly, daily)),
+        "fig14_tilt_optimization": plots.tilt_optimization(optimize.build_summary(hourly, daily)),
+        "fig15_regression": plots.regression(model.predictions(ds), model.ablation(ds)),
+        "fig16_clearsky_reference": plots.clearsky_reference(ds),
+        "fig17_daily_distribution": plots.daily_distribution(cal, prob.beta_fits(cal)),
+        "fig18_bad_days": plots.bad_days(cal),
     }
     for name, fig in figures.items():
         print(f"saved {plots.save(fig, name).relative_to(cfg.ROOT)}")

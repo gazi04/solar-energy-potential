@@ -742,3 +742,220 @@ def yearly_energy(val: dict) -> Figure:
     fig.tight_layout()
     return fig
 
+
+# --- M3: optimization, regression, probability ------------------------------------------
+
+MONTH_ABBR = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
+
+
+def tilt_optimization(opt: dict) -> Figure:
+    """Figure 14: E(β) with its maximum, E′ and E″, and the best tilt per month.
+
+    ``opt`` is ``optimize.build_summary()`` (or the loaded ``optimize_summary.json``).
+    """
+    from solar_gjilan import optimize
+
+    apply_style()
+    tilts = np.asarray(opt["grid"]["tilt"], dtype=float)
+    e = np.asarray(opt["grid"]["kwh"], dtype=float)
+    best = opt["best"]
+    abc = opt["closed_form_year"]
+    d = optimize.derivatives(e, tilts)
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(13, 4.3), gridspec_kw={"width_ratios": [1.35, 1, 1]})
+
+    lo, hi = best["band_within"]["1pct"]
+    ax1.axvspan(lo, hi, color=BLUE_RAMP[0], alpha=0.6, linewidth=0, label=f"within 1 % ({lo:.0f}–{hi:.0f}°)")
+    ax1.plot(tilts, optimize.closed_form_curve(abc, tilts), color=TEXT_2, linewidth=1.2, linestyle="--",
+             label=f"A cos β + B sin β + C (no clip), β* = {abc['beta_star']:.1f}°")
+    ax1.plot(tilts, e, color=SERIES[0], label="E(β), 19 years of data")
+    bt, bk = best["grid_tilt"], best["grid_kwh"]
+    ax1.plot([bt], [bk], "o", color=SERIES[1], markersize=7, markeredgecolor=SURFACE, zorder=5)
+    ax1.annotate(f"max {bt:.0f}°: {bk:,.0f} kWh\n+{best['gain_vs_flat_pct']:.1f} % vs flat",
+                 (bt, bk), xytext=(48, bk - 250), fontsize=8.5, color=TEXT,
+                 arrowprops={"arrowstyle": "-", "color": TEXT_2, "linewidth": 0.8})
+    ax1.plot([0], [best["flat_kwh"]], "o", color=TEXT_2, markersize=5)
+    ax1.set_xlim(0, 90)
+    ax1.set_ylim(4400, bk * 1.03)
+    ax1.set_xlabel("Tilt β (°), south-facing")
+    ax1.set_ylabel("kWh per year (5 kWp)")
+    ax1.set_title("Yearly energy vs tilt")
+    ax1.legend(loc="lower left", fontsize=7.8)
+
+    ax2.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax2.plot(tilts, d["d1"], color=SERIES[0], label="E′(β) (kWh per °)")
+    ax2.plot(tilts, d["d2"] * 10, color=SERIES[2], label="10 · E″(β) (kWh per °²)")
+    ax2.axvline(bt, color=SERIES[1], linewidth=1, linestyle=":")
+    ax2.set_xlim(0, 90)
+    ax2.set_xlabel("Tilt β (°)")
+    ax2.set_title("E′ = 0 at the max, E″ < 0")
+    ax2.legend(loc="upper right", fontsize=7.8)
+
+    months = np.arange(1, 13)
+    mt = [opt["seasonal"]["best_tilt_by_month"][str(m)] if str(m) in opt["seasonal"]["best_tilt_by_month"]
+          else opt["seasonal"]["best_tilt_by_month"][m] for m in months]
+    ax3.bar(months, mt, color=SERIES[0], width=0.65)
+    ax3.axhline(bt, color=SERIES[1], linewidth=1.2, linestyle="--", label=f"best fixed {bt:.0f}°")
+    for m, v in zip(months, mt):
+        ax3.text(m, v + 1, f"{v:.0f}", ha="center", fontsize=7.5, color=TEXT)
+    ax3.set_xticks(months, MONTH_ABBR)
+    ax3.grid(axis="x", visible=False)
+    ax3.set_ylim(0, 70)
+    ax3.set_ylabel("Best tilt (°)")
+    s = opt["seasonal"]
+    ax3.set_title("Best tilt per month")
+    ax3.legend(loc="upper center", fontsize=7.8)
+    ax3.text(0.02, -0.17, f"Re-tilt monthly +{s['monthly_retilt_gain_pct']:.1f} %, twice a year "
+             f"({s['summer_tilt']:.0f}° Apr–Sep, {s['winter_tilt']:.0f}° Oct–Mar) +{s['two_season_gain_pct']:.1f} %",
+             transform=ax3.transAxes, fontsize=7.5, color=TEXT_2, va="top")
+    fig.tight_layout()
+    return fig
+
+
+def regression(pred: pd.DataFrame, ablation: pd.DataFrame) -> Figure:
+    """Figure 15: predicted vs actual daily kWh (test 2023), residuals, and what each feature adds."""
+    apply_style()
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(13, 4.3), gridspec_kw={"width_ratios": [1, 1, 1.25]})
+    top = float(pred.to_numpy().max()) * 1.05
+    ax1.plot([0, top], [0, top], color=TEXT_2, linewidth=0.8)
+    for color, col, name in ((SERIES[0], "linear", "Linear"), (SERIES[1], "forest", "Random forest")):
+        r = pred["actual"] - pred[col]
+        ax1.scatter(pred["actual"], pred[col], s=9, color=color, alpha=0.55, linewidths=0,
+                    label=f"{name}: RMSE {np.sqrt((r ** 2).mean()):.2f} kWh")
+    ax1.set_xlim(0, top)
+    ax1.set_ylim(0, top)
+    ax1.set_xlabel("Actual kWh (2023)")
+    ax1.set_ylabel("Predicted kWh")
+    ax1.set_title("Test year 2023: predicted vs actual")
+    ax1.legend(loc="upper left", fontsize=7.8)
+
+    ax2.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax2.scatter(pred["linear"], pred["actual"] - pred["linear"], s=9, color=SERIES[0], alpha=0.55, linewidths=0)
+    ax2.set_xlabel("Predicted kWh (linear)")
+    ax2.set_ylabel("Residual = actual − predicted (kWh)")
+    ax2.set_title("Residuals of the linear model")
+
+    ab = ablation.copy()
+    labels = [m.replace("linear: ", "").replace("random forest: all 7", "forest (all 7)") for m in ab.index]
+    y = np.arange(len(ab))[::-1]
+    colors = [TEXT_2 if "climatology" in m else (SERIES[1] if "forest" in m else SERIES[0]) for m in ab.index]
+    ax3.barh(y, ab["rmse"], color=colors, height=0.6)
+    if "loyo_rmse_min" in ab:
+        has = ab["loyo_rmse_min"].notna().to_numpy()
+        ax3.hlines(y[has], ab["loyo_rmse_min"][has], ab["loyo_rmse_max"][has], color=TEXT, linewidth=1.4,
+                   label="range: each year 2005–22 as test year")
+    for yi, v, r2 in zip(y, ab["rmse"], ab["r2"]):
+        ax3.text(0.15, yi, f"R² {r2:.2f}", va="center", fontsize=7.5, color=SURFACE, fontweight="bold")
+        ax3.text(v + 0.12, yi + 0.22, f"{v:.1f}", fontsize=7.5, color=TEXT)
+    ax3.set_yticks(y, labels, fontsize=8)
+    ax3.grid(axis="y", visible=False)
+    ax3.set_xlabel("RMSE on 2023 (kWh per day)")
+    ax3.set_title("What each feature adds")
+    ax3.legend(loc="upper center", bbox_to_anchor=(0.45, -0.13), fontsize=7.3)
+    fig.tight_layout()
+    return fig
+
+
+def clearsky_reference(ds: pd.DataFrame) -> Figure:
+    """Figure 16: measured / clear-sky ratio over the year, before and after the monthly envelope."""
+    from solar_gjilan import probability as prob
+
+    apply_style()
+    k = prob.clearsky_factor(ds)
+    cal = prob.calibrate(ds)
+    doy = data.time_index(ds).day_of_year.to_numpy()
+    raw = (ds["kwh"] / ds["clear_kwh"]).to_numpy()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.3), sharey=True)
+    x = np.arange(1, 366)
+    for ax, r, title in ((ax1, raw, f"Raw Ineichen clear sky: {100 * (raw > 1).mean():.0f} % of days above 1"),
+                         (ax2, cal["r"].to_numpy(), f"Calibrated: {100 * (cal['r'] > 1).mean():.0f} % above 1")):
+        ax.scatter(doy, r, s=3, color=SERIES[0], alpha=0.25, linewidths=0)
+        ax.axhline(1, color=TEXT, linewidth=1)
+        ax.axhline(prob.BAD_THRESHOLD, color=SERIES[1], linewidth=1.2, linestyle="--")
+        ax.text(5, prob.BAD_THRESHOLD + 0.02, "bad day < 0.30", color=SERIES[1], fontsize=8)
+        ax.set_xlim(1, 365)
+        ax.set_xlabel("Day of year")
+        ax.set_title(title)
+    ax1.plot(x, prob.factor_by_doy(k, x), color=SERIES[1], linewidth=2, label="k(doy): 95th pct per month, interpolated")
+    ax1.plot(prob.MID_MONTH_DOY, k.to_numpy(), "o", color=SERIES[1], markersize=4)
+    ax1.legend(loc="lower center", fontsize=7.8)
+    ax1.set_ylabel("Measured kWh / clear-sky kWh")
+    ax1.set_ylim(0, 1.25)
+    fig.tight_layout()
+    return fig
+
+
+def daily_distribution(cal: pd.DataFrame, fits: pd.DataFrame) -> Figure:
+    """Figure 17: daily kWh per season and the clearness ratio with its beta (MLE) fit."""
+    from scipy import stats
+
+    from solar_gjilan import probability as prob
+
+    apply_style()
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), gridspec_kw={"width_ratios": [1.2, 1, 1]})
+    ax1 = axes[0]
+    bins = np.arange(0, 40, 1.5)
+    names = {"DJF": "Winter (DJF)", "MAM": "Spring (MAM)", "JJA": "Summer (JJA)", "SON": "Autumn (SON)"}
+    colors = {"DJF": SERIES[0], "MAM": SERIES[2], "JJA": SERIES[3], "SON": SERIES[1]}
+    for s in prob.SEASON_ORDER:
+        v = cal.loc[cal["season"] == s, "kwh"]
+        ax1.hist(v, bins=bins, histtype="step", linewidth=1.8, density=True, color=colors[s],
+                 label=f"{names[s]}: mean {v.mean():.1f}")
+    ax1.set_xlabel("Daily kWh (5 kWp, 35°)")
+    ax1.set_ylabel("Density")
+    ax1.set_title("Daily energy per season")
+    ax1.legend(loc="upper left", fontsize=7.8)
+
+    x = np.linspace(0.005, 0.995, 300)
+    for ax, s in zip(axes[1:], ("DJF", "JJA")):
+        r = cal.loc[cal["season"] == s, "r"].clip(*prob.CLIP)
+        f = fits.loc[s]
+        ax.hist(r, bins=np.linspace(0, 1, 26), density=True, color=BLUE_RAMP[1], edgecolor=SURFACE)
+        ax.plot(x, stats.beta.pdf(x, f["a"], f["b"]), color=SERIES[1],
+                label=f"beta a={f['a']:.2f}, b={f['b']:.2f}\nKS D = {f['ks_d']:.3f}")
+        ax.axvline(prob.BAD_THRESHOLD, color=TEXT, linewidth=1, linestyle="--")
+        ax.set_xlabel("Clearness ratio r = kWh / clear-sky kWh")
+        ax.set_title(f"{names[s]}: P(bad) {f['p_bad_empirical']:.2f} data, {f['p_bad_fit']:.2f} beta")
+        ax.legend(loc="upper left" if s == "DJF" else "upper center", fontsize=7.8)
+        ax.set_xlim(0, 1)
+    fig.tight_layout()
+    return fig
+
+
+def bad_days(cal: pd.DataFrame) -> Figure:
+    """Figure 18: P(bad day) per month with the year-to-year spread; bad-streak lengths vs two models."""
+    from solar_gjilan import probability as prob
+
+    apply_style()
+    pm = prob.p_bad_by_month(cal)
+    bad = prob.bad_series(cal)
+    rt = prob.runs(bad)
+    mk = prob.markov(bad, prob.WINTER_MONTHS)
+    wr = rt[rt["start"].dt.month.isin(prob.WINTER_MONTHS)]
+    surv = prob.run_survival(wr["length"], mk["p11"], mk["p_bad"], kmax=14)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.3))
+    m = pm.index.to_numpy()
+    ax1.bar(m, 100 * pm["p_bad"], color=SERIES[0], width=0.65, label="all 19 years")
+    ax1.vlines(m, 100 * pm["year_min"], 100 * pm["year_max"], color=TEXT, linewidth=1.2, label="range of single years")
+    for mi, p, n in zip(m, pm["p_bad"], pm["bad_days_per_month"]):
+        ax1.text(mi + 0.12, 100 * p + 1.2, f"{n:.0f}", ha="left", fontsize=7.5, color=TEXT)
+    ax1.set_xticks(m, MONTH_ABBR)
+    ax1.grid(axis="x", visible=False)
+    ax1.set_ylabel("P(bad day) (%)")
+    ax1.set_title(f"Bad days (< 30 % of clear sky): {100 * cal['bad'].mean():.0f} % of all days")
+    ax1.legend(loc="upper center", fontsize=7.8, facecolor=SURFACE, frameon=True, edgecolor=SURFACE)
+    ax1.text(0.02, -0.12, "Numbers next to bars: expected bad days per month", transform=ax1.transAxes,
+             fontsize=7.5, color=TEXT_2, va="top")
+
+    k = surv.index.to_numpy()
+    ax2.semilogy(k, surv["empirical"], "o-", color=SERIES[0], markersize=4, label="data (Oct–Mar)")
+    ax2.semilogy(k, surv["markov"], color=SERIES[1], linestyle="--",
+                 label=f"Markov chain: p11^(k−1), p11 = {mk['p11']:.2f}")
+    ax2.semilogy(k, surv["independent"], color=TEXT_2, linestyle=":",
+                 label=f"independent days: P(bad)^(k−1), P = {mk['p_bad']:.2f}")
+    ax2.set_xlabel("Streak length k (days)")
+    ax2.set_ylabel("P(streak ≥ k)")
+    ax2.set_ylim(1e-4, 1.5)
+    ax2.set_title("How long do bad streaks last? (winter)")
+    ax2.legend(loc="lower left", fontsize=7.8)
+    fig.tight_layout()
+    return fig

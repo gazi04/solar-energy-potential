@@ -236,6 +236,28 @@ def yearly_kwh(daily: pd.Series, complete: pd.Series) -> dict[str, float]:
     }
 
 
+def hour_weights(hourly: pd.DataFrame, complete: pd.Series) -> np.ndarray:
+    """Weight per hourly row so that ``w @ P / 1000`` is the complete-day-mean yearly kWh.
+
+    ``yearly_kwh(...)["complete_day_mean"]`` is linear in the hourly values: per
+    (year, month) it averages the complete days and multiplies by the days in the
+    month, then divides by 19. So each hour of a complete day gets the weight
+    days_in_month / n_complete_days(year, month) / 19, every other hour 0 (same day
+    rules as ``daily_kwh``: local day, ≥ 23 rows). One matrix-vector product then
+    gives the yearly energy of many panel orientations at once (M3 tilt sweep, M4 grid).
+    """
+    local = data.to_local(hourly)
+    dates = pd.DatetimeIndex(data.time_index(local).date)
+    n_rows = pd.Series(1, index=dates).groupby(level=0).size()
+    keep = complete.reindex(n_rows.index).fillna(False).astype(bool) & (n_rows >= 23)
+    kept = pd.DatetimeIndex(n_rows.index[keep.to_numpy()])
+    n_comp = pd.Series(1, index=kept).groupby([kept.year, kept.month]).size()
+    days_in = np.array([pd.Period(year=y, month=m, freq="M").days_in_month for y, m in n_comp.index])
+    w_month = pd.Series(days_in / n_comp.to_numpy() / N_YEARS, index=n_comp.index)
+    w_day = pd.Series(w_month.loc[list(zip(kept.year, kept.month))].to_numpy(), index=kept)
+    return w_day.reindex(dates).fillna(0.0).to_numpy(dtype=float)
+
+
 def per_year(daily: pd.Series, complete: pd.Series) -> pd.Series:
     """kWh per calendar year, complete-day-mean method (gap years not biased low)."""
     m = monthly_complete_mean(daily, complete)

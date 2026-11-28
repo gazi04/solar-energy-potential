@@ -1,0 +1,136 @@
+{
+  "n_days": {
+    "all": 6913,
+    "train": 6548,
+    "test": 365
+  },
+  "target": "own daily kWh, 5 kWp at 35\u00b0 (M2 model)",
+  "features": [
+    "cloud_era5_day",
+    "temp_era5_day",
+    "rh_era5_day",
+    "wind_era5_day",
+    "doy_sin",
+    "doy_cos",
+    "clear_kwh"
+  ],
+  "test_mean_kwh": 18.9467,
+  "test_std_kwh": 9.8642,
+  "simple_cloud": {
+    "intercept": 31.5178,
+    "slope": -0.2263,
+    "test": {
+      "r2": 0.4918,
+      "rmse": 7.022
+    }
+  },
+  "linear": {
+    "intercept": 36.1103,
+    "coef": {
+      "cloud_era5_day": -0.0951,
+      "temp_era5_day": 0.3068,
+      "rh_era5_day": -0.2268,
+      "wind_era5_day": -0.9907,
+      "doy_sin": 1.5454,
+      "doy_cos": -2.2793,
+      "clear_kwh": 0.0259
+    },
+    "coef_per_std": {
+      "cloud_era5_day": -3.1881,
+      "temp_era5_day": 2.7018,
+      "rh_era5_day": -3.5916,
+      "wind_era5_day": -1.0352,
+      "doy_sin": 1.0929,
+      "doy_cos": -1.6118,
+      "clear_kwh": 0.1255
+    },
+    "train": {
+      "r2": 0.8261,
+      "rmse": 4.283
+    },
+    "test": {
+      "r2": 0.8335,
+      "rmse": 4.0198
+    },
+    "check": {
+      "max_diff_lstsq_vs_sklearn": "3.55e-14",
+      "max_diff_normal_eq_vs_lstsq": "2.44e-12",
+      "condition_number": "1.99e+03"
+    }
+  },
+  "forest": {
+    "importance": {
+      "rh_era5_day": 0.5781,
+      "temp_era5_day": 0.179,
+      "cloud_era5_day": 0.139,
+      "clear_kwh": 0.041,
+      "wind_era5_day": 0.028,
+      "doy_sin": 0.018,
+      "doy_cos": 0.0169
+    },
+    "train": {
+      "r2": 0.9324,
+      "rmse": 2.6699
+    },
+    "test": {
+      "r2": 0.8411,
+      "rmse": 3.9267
+    }
+  },
+  "ablation": {
+    "r2": {
+      "climatology (month mean)": 0.4249,
+      "linear: cloud": 0.4918,
+      "linear: + clear sky": 0.7745,
+      "linear: + temp, humidity": 0.7923,
+      "linear: all 7": 0.8335,
+      "linear: all 7 + clear\u00d7cloud": 0.8337,
+      "random forest: all 7": 0.8411
+    },
+    "rmse": {
+      "climatology (month mean)": 7.4706,
+      "linear: cloud": 7.022,
+      "linear: + clear sky": 4.6773,
+      "linear: + temp, humidity": 4.4895,
+      "linear: all 7": 4.0198,
+      "linear: all 7 + clear\u00d7cloud": 4.0169,
+      "random forest: all 7": 3.9267
+    },
+    "loyo_rmse_min": {
+      "climatology (month mean)": NaN,
+      "linear: cloud": 6.004,
+      "linear: + clear sky": 4.8823,
+      "linear: + temp, humidity": 4.169,
+      "linear: all 7": 3.9447,
+      "linear: all 7 + clear\u00d7cloud": 3.9426,
+      "random forest: all 7": NaN
+    },
+    "loyo_rmse_median": {
+      "climatology (month mean)": NaN,
+      "linear: cloud": 6.8887,
+      "linear: + clear sky": 5.1664,
+      "linear: + temp, humidity": 4.4756,
+      "linear: all 7": 4.2992,
+      "linear: all 7 + clear\u00d7cloud": 4.2656,
+      "random forest: all 7": NaN
+    },
+    "loyo_rmse_max": {
+      "climatology (month mean)": NaN,
+      "linear: cloud": 7.8379,
+      "linear: + clear sky": 5.8959,
+      "linear: + temp, humidity": 4.997,
+      "linear: all 7": 4.8067,
+      "linear: all 7 + clear\u00d7cloud": 4.7832,
+      "random forest: all 7": NaN
+    }
+  },
+  "correlation_with_target": {
+    "cloud_era5_day": -0.7371,
+    "temp_era5_day": 0.724,
+    "rh_era5_day": -0.7923,
+    "wind_era5_day": -0.2403,
+    "doy_sin": -0.0289,
+    "doy_cos": -0.6294,
+    "clear_kwh": 0.6169
+  }
+}
