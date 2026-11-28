@@ -547,3 +547,198 @@ def data_quality(hourly: pd.DataFrame, daily: pd.DataFrame, gap_day: str = "2008
     plt.setp(ax_c.get_yticklabels(), visible=False)
     fig.tight_layout()
     return fig
+
+
+# --- M2 figures -------------------------------------------------------------------
+
+
+def _clear_day(date: str, tilt: float, step_min: int = 5) -> tuple[np.ndarray, pd.DataFrame, dict[str, np.ndarray]]:
+    """Clear-sky frame for one local day, clock hours, and the POA components at ``tilt``."""
+    from solar_gjilan import power
+
+    start = pd.Timestamp(date, tz=cfg.TZ)
+    times = pd.date_range(start, start + pd.Timedelta(days=1), freq=f"{step_min}min")
+    cs = power.clearsky(times.tz_convert("UTC"), tilt=tilt)
+    bhi = cs["dni"].to_numpy() * np.clip(np.sin(np.deg2rad(cs["elevation"].to_numpy())), 0, None)
+    comp = power.poa_arrays(cs["ghi"], bhi, cs["dhi"], cs["elevation"], cs["azimuth"], tilt)
+    hours = (times - start).total_seconds().to_numpy() / 3600
+    return hours, cs, {k: v[:, 0] for k, v in comp.items()}
+
+
+def incidence_poa(dates: Sequence[tuple[str, str]] = (("2023-06-21", "21 June"), ("2023-12-21", "21 December")),
+                  tilt: float = cfg.REF_TILT) -> Figure:
+    """Figure 10: cos θ (dot product) and clear-sky POA components on a summer and a winter day.
+
+    Top: cos θ for a flat and a 35° south panel. In June the morning and evening sun
+    is north of east/west, behind the tilted panel (cos θ = 0). In December the
+    tilted panel faces the low sun much better than the flat one.
+    Bottom: POA = beam + sky diffuse + ground-reflected at 35°, with flat GHI as a line.
+    """
+    from solar_gjilan import power
+
+    apply_style()
+    fig, axes = plt.subplots(2, len(dates), figsize=(11, 7.2), sharex=True, sharey="row")
+    for j, (date, label) in enumerate(dates):
+        hours, cs, comp = _clear_day(date, tilt)
+        s = power.sun_vectors(cs["elevation"], cs["azimuth"])
+        cos_t = power.cos_incidence(s, power.panel_normals([0.0, tilt]))
+        up = cs["elevation"].to_numpy() > 0
+        ax = axes[0, j]
+        ax.plot(hours, np.where(up, cos_t[:, 0], np.nan), color=SERIES[1], label="Flat panel: cos θ = sin α")
+        ax.plot(hours, np.where(up, cos_t[:, 1], np.nan), color=SERIES[0], label=f"{tilt:.0f}° south panel")
+        ax.set_title(f"{label}: cos θ = s · n")
+        ax.set_ylim(0, 1.05)
+        ax.legend(loc="upper left", fontsize=8)
+
+        ax = axes[1, j]
+        ax.stackplot(hours, comp["beam"], comp["sky"], comp["ground"], colors=[SERIES[3], SERIES[0], SERIES[2]],
+                     labels=["Beam DNI·cos θ", "Sky diffuse DHI·(1+cos β)/2", "Ground GHI·ρ·(1−cos β)/2"], alpha=0.85)
+        ax.plot(hours, cs["ghi"], color=TEXT, linewidth=1.4, linestyle="--", label="Flat panel (GHI)")
+        e_t = np.trapezoid(power.pv_power(comp["global"]), hours) / 1000
+        e_f = np.trapezoid(power.pv_power(cs["ghi"].to_numpy()), hours) / 1000
+        ax.set_title(f"Clear-sky POA at {tilt:.0f}°: {e_t:.1f} kWh vs flat {e_f:.1f} kWh")
+        ax.set_xlabel("Local clock time (h)")
+        ax.set_xlim(3, 22)
+        ax.set_xticks(range(3, 23, 3))
+        ax.legend(loc="upper left", fontsize=7.5)
+    axes[0, 0].set_ylabel("cos θ")
+    axes[1, 0].set_ylabel("Irradiance (W/m²)")
+    fig.tight_layout()
+    return fig
+
+
+def poa_validation(hourly: pd.DataFrame) -> Figure:
+    """Figure 11: own isotropic POA vs PVGIS at 35°, hour by hour, and bias per month."""
+    from solar_gjilan import energy, power
+
+    apply_style()
+    angles = power.sun_angles(data.time_index(hourly))
+    own = power.poa(hourly, angles=angles)["poa_global"]
+    hd = power.poa_model(hourly, "haydavies", angles=angles)
+    ref = hourly["poa35"]
+    st = energy._stats(own, ref)
+    m = own.notna() & ref.notna() & ((own > 0) | (ref > 0))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"width_ratios": [1, 1.25]})
+    hb = ax1.hexbin(ref[m], own[m], gridsize=60, cmap=SEQ_CMAP, bins="log", mincnt=1, linewidths=0)
+    lim = float(max(ref[m].max(), own[m].max())) * 1.02
+    ax1.plot([0, lim], [0, lim], color=TEXT, linewidth=1, linestyle="--", label="1:1")
+    ax1.set_xlim(0, lim)
+    ax1.set_ylim(0, lim)
+    ax1.set_xlabel("PVGIS POA at 35° (W/m²)")
+    ax1.set_ylabel("Own isotropic POA (W/m²)")
+    ax1.set_title("Hourly POA, 2005–2023")
+    ax1.text(0.04, 0.96, f"bias {st['bias_pct']:+.1f} %\nRMSE {st['rmse_w_m2']:.0f} W/m²\nr = {st['r']:.4f}",
+             transform=ax1.transAxes, va="top", fontsize=9, color=TEXT)
+    ax1.legend(loc="lower right")
+    fig.colorbar(hb, ax=ax1, label="Hours (log)")
+
+    bias = pd.DataFrame({"Isotropic (used)": energy.monthly_bias(own, ref), "Hay-Davies": energy.monthly_bias(hd, ref)})
+    x = np.arange(1, 13)
+    ax2.bar(x - 0.2, bias.iloc[:, 0], width=0.4, color=SERIES[0], label=bias.columns[0])
+    ax2.bar(x + 0.2, bias.iloc[:, 1], width=0.4, color=SERIES[2], label=bias.columns[1])
+    ax2.axhline(0, color=TEXT_2, linewidth=1)
+    ax2.set_xticks(x, ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"])
+    ax2.grid(axis="x", visible=False)
+    ax2.set_ylabel("Own − PVGIS (% of PVGIS)")
+    ax2.set_title("Bias per month: isotropic misses circumsolar light at low sun")
+    ax2.set_ylim(float(bias.to_numpy().min()) - 2.2, 0.5)
+    ax2.legend(loc="lower center", ncols=2)
+    fig.tight_layout()
+    return fig
+
+
+def integration_error() -> Figure:
+    """Figure 12: integration error vs step size (log-log).
+
+    Left: exact case, g0 = I0·sin α from sunrise to solar noon (FTC gives the exact
+    value): slopes 1 (Riemann), 2 (trapezoid), 4 (Simpson).
+    Right: clear-sky power at 35°: the curve has kinks, so the clean orders are lost.
+    """
+    from solar_gjilan import energy
+
+    apply_style()
+    h0 = energy.h0_study()
+    cs = energy.clearsky_step_study()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.4))
+    half, o = h0["half_day"], h0["orders_half_day"]
+    names = {"riemann": "Left Riemann", "trapezoid": "Trapezoid", "simpson": "Simpson"}
+    for color, col in zip(SERIES, ["riemann", "trapezoid", "simpson"]):
+        ax1.loglog(half.index, half[col], color=color, marker="o", markersize=5,
+                   markeredgecolor=SURFACE, markeredgewidth=1.2, label=f"{names[col]}: slope {o[col]:.2f}")
+    ax1.set_xlabel("Step h (min)")
+    ax1.set_ylabel("|numeric − exact| (Wh/m²)")
+    ax1.set_title(f"Exact case: ∫ g0 dt, sunrise → noon, 21 June ({h0['h0_exact_wh_m2'] / 2:,.0f} Wh/m²)")
+    ax1.legend(loc="lower right")
+
+    err, o2 = cs["errors_kwh"], cs["orders"]
+    for color, col in zip([SERIES[1], SERIES[2]], ["trapezoid", "simpson"]):
+        ax2.loglog(err.index, err[col] * 1000, color=color, marker="o", markersize=5,
+                   markeredgecolor=SURFACE, markeredgewidth=1.2, label=f"{names[col]}: slope {o2[col]:.2f}")
+    ax2.set_xlabel("Step h (min)")
+    ax2.set_ylabel("|numeric − reference| (Wh)")
+    ax2.set_title(f"Clear-sky power, 35°, 21 June 2023 ({cs['reference_kwh']:.2f} kWh)")
+    ax2.legend(loc="lower right")
+    from matplotlib.ticker import FixedLocator, NullFormatter, ScalarFormatter
+
+    for ax, ticks in ((ax1, [2, 5, 10, 20, 50]), (ax2, [1, 5, 15, 30, 60])):
+        ax.grid(which="minor", visible=False)
+        ax.xaxis.set_major_locator(FixedLocator(ticks))
+        ax.xaxis.set_major_formatter(ScalarFormatter())
+        ax.xaxis.set_minor_formatter(NullFormatter())
+    fig.tight_layout()
+    return fig
+
+
+def yearly_energy(val: dict) -> Figure:
+    """Figure 13: yearly kWh (own vs PVGIS) and a waterfall from own to PVcalc.
+
+    ``val`` is ``energy.validation(hourly, daily)``.
+    """
+    apply_style()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"width_ratios": [1.5, 1]})
+    py = val["per_year"]
+    years = py.index.to_numpy()
+    e_y = val["yearly_kwh"]["pvcalc"]["E_y"]
+    ax1.bar(years - 0.2, py["own"], width=0.4, color=SERIES[0], label="Own model (isotropic, 0.86)")
+    ax1.bar(years + 0.2, py["pvgis_p35"], width=0.4, color=SERIES[1], label="PVGIS hourly P at 35°")
+    ax1.axhline(e_y, color=TEXT, linewidth=1.2, linestyle="--", label=f"PVGIS PVcalc {e_y:,.0f} kWh")
+    ax1.set_ylim(5000, float(py.to_numpy().max()) * 1.06)
+    ax1.set_xticks(years[::2], [str(y) for y in years[::2]])
+    ax1.grid(axis="x", visible=False)
+    ax1.set_ylabel("kWh per year (5 kWp, 35° south)")
+    ax1.set_title(f"Yearly energy: own {val['yearly_kwh']['own']['complete_day_mean']:,.0f} kWh, "
+                  f"{val['own_vs_pvcalc_pct']:+.1f} % vs PVcalc")
+    ax1.legend(loc="upper left", fontsize=8, ncols=2)
+
+    w = val["waterfall_kwh"]
+    steps = [
+        ("Own", w["own"], True),
+        ("Sky\nmodel", w["transposition_isotropic_vs_pvgis"], False),
+        ("PVGIS\nlosses", w["pvgis_extra_losses_aoi_temp_spectral"], False),
+        ("PVcalc vs\nhourly", w["pvcalc_vs_seriescalc"], False),
+        ("PVcalc", w["pvcalc"], True),
+    ]
+    level = 0.0
+    for i, (label, value, total) in enumerate(steps):
+        if total:
+            bottom, height, color = 0.0, value, SERIES[0] if i == 0 else TEXT_2
+            level = value
+        else:
+            bottom, height = (level, value) if value >= 0 else (level + value, -value)
+            color = SERIES[2] if value >= 0 else SERIES[1]
+            level += value
+        ax2.bar(i, height, bottom=bottom, color=color, width=0.6)
+        ax2.text(i, bottom + height + 40, f"{value:+,.0f}" if not total else f"{value:,.0f}",
+                 ha="center", fontsize=8.5, color=TEXT)
+    ax2.set_xticks(range(len(steps)), [s[0] for s in steps], fontsize=8.5)
+    ax2.set_ylim(5000, max(w["own"], w["own"] + w["transposition_isotropic_vs_pvgis"]) * 1.06)
+    ax2.grid(axis="x", visible=False)
+    ax2.set_ylabel("kWh per year")
+    ax2.set_title("Why own ≠ PVcalc")
+    ax2.text(0.02, -0.2, "Sky model: isotropic → PVGIS's anisotropic POA. PVGIS losses: reflection (AOI),\n"
+             "temperature/low light, spectrum; our model has only the flat 14 %.",
+             transform=ax2.transAxes, fontsize=7.5, color=TEXT_2, va="top")
+    fig.tight_layout()
+    return fig
+

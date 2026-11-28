@@ -1,4 +1,4 @@
-"""Regenerate all M0/M1 figures into reports/figures/ from cached data.
+"""Regenerate all M0–M2 figures into reports/figures/ from cached data.
 
     uv run python scripts/make_figures.py
 """
@@ -8,7 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 from solar_gjilan import config as cfg  # noqa: E402
-from solar_gjilan import clean, data, plots  # noqa: E402
+from solar_gjilan import clean, data, energy, plots  # noqa: E402
 
 FIGURE_YEAR = 2023
 
@@ -35,6 +35,10 @@ def main() -> None:
         "fig07_day_length": plots.day_length_year(FIGURE_YEAR),
         "fig08_derivatives": plots.derivatives_overview(hourly, daily, FIGURE_YEAR),
         "fig09_data_quality": plots.data_quality(hourly, daily),
+        "fig10_incidence_poa": plots.incidence_poa(),
+        "fig11_poa_validation": plots.poa_validation(hourly),
+        "fig12_integration_error": plots.integration_error(),
+        "fig13_yearly_energy": plots.yearly_energy(energy.validation(hourly, daily)),
     }
     for name, fig in figures.items():
         print(f"saved {plots.save(fig, name).relative_to(cfg.ROOT)}")

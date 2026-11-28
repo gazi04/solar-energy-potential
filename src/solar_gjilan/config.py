@@ -16,6 +16,9 @@ PEAK_KWP = 5.0  # installed peak power, kWp
 LOSS_PCT = 14.0  # total system losses, % (PVGIS default)
 REF_TILT = 35  # reference tilt for validation series, degrees
 AZIMUTH = 0  # PVGIS convention: 0 = south, -90 = east, 90 = west
+PVLIB_AZIMUTH = 180 + AZIMUTH  # pvlib convention: clockwise from north, 180 = south
+ALBEDO = 0.2  # ground reflectance rho (grass; M2 decision E6)
+ALTITUDE_M = 515  # site altitude [m], from PVGIS PVcalc; used by the clear-sky model
 
 # --- Paths -----------------------------------------------------------------
 ROOT = Path(__file__).resolve().parents[2]
