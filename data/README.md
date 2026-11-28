@@ -78,6 +78,10 @@ Built offline from `raw/` by `uv run python -m solar_gjilan.clean`. Load them wi
 | `hourly_2005_2023.csv` | 166,535 rows, one per UTC hour [HH:00, HH+1:00), index `time` (ISO, `Z`) |
 | `daily_2005_2023.csv` | 6,939 local days (Europe/Belgrade, days with ≥ 23 rows), index `date` |
 | `quality_report.json` | alignment lag correlations, value-check counts, gap sensitivity per threshold, gap runs and per-year counts, fill validation, incomplete dates, yearly kWh three ways |
+| `energy_summary.json` | M2 (`uv run python -m solar_gjilan.energy`): own POA vs PVGIS 35° per sky model, albedo sensitivity, monthly bias, daily/yearly kWh own vs PVGIS vs PVcalc, per-year kWh, waterfall, integration-rule comparisons (exact H0 study, clear-sky step study, hourly data), clear-sky days |
+| `optimize_summary.json` | M3 (`uv run python -m solar_gjilan.optimize`): best tilt (grid + Brent), gain vs flat, 1 %/2 % bands, closed-form A, B, C and β* (year and per month), E′/E″ checks, best tilt per month, re-tilt gains, sky-model comparison, full E(β) grid 0–90° (yearly and per month) for the M4 app |
+| `model_summary.json` | M3 (`uv run python -m solar_gjilan.model`): daily-kWh regression on complete days, train 2005–22 / test 2023: simple and multiple least squares (coefficients, least-squares checks), random forest, feature ablation with leave-one-year-out RMSE, correlations |
+| `probability_summary.json` | M3 (`uv run python -m solar_gjilan.probability`): monthly clear-sky envelope k_m, ERA5-clear check, quantile sensitivity, P(bad) per month with year spread, daily kWh per season, beta (MLE) fits, Markov chains (all/Oct–Mar/Apr–Sep), streak lengths and survival, longest streak per winter |
 
 **Time key.** PVGIS `HH:10` is mapped to `HH`. Open-Meteo `HH+1:00`, the mean of the preceding hour, is also mapped to `HH`. The last hour (2023-12-31 23:00 UTC) has no Open-Meteo partner and is dropped by the inner join; it is 1 Jan 2024 in local time anyway.
 

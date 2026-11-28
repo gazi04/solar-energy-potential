@@ -9,7 +9,7 @@ Master's course project (*Mathematics for Machine Learning*, Kadri Zeka Universi
 - `docs/SOLAR_PROJECT_CONTEXT.md`: full background, formulas, data sources, expected sanity values. Read before major work.
 - `docs/ROADMAP.md`: milestone checklist (M0–M6 ↔ HW1–HW4, final). Tick boxes and append to its decision log when tasks or decisions land.
 
-Status: M0 and M1 done (`sun`, Newton sunrise, `clean` + `data/processed/`, `derivatives`, figures 1–9, notebook `01_sun_geometry_and_cleaning`, `hw2_v1` slides). Next: M2 (power + integrals). Daily table: use `complete` days for statistics; 9 full-gap days have NaN energy.
+Status: M0–M3 done. M2: `power`, `energy`, figures 10–13, notebook `02_power_and_integrals`, `hw3_v2` slides; own yearly 6,977 kWh vs PVcalc 6,554 (+6.5 %, explained). M3: `optimize`, `model`, `probability`, figures 14–18, notebook `03_optimization_regression_probability`, `hw4_v3` slides, three `*_summary.json`. Results: best tilt 30° (6,996 kWh, +10.4 % vs flat), linear R² 0.83 on 2023, 21 % bad days (clear-sky reference calibrated by a monthly 95th-percentile envelope). Next: M4 (azimuth, temperature, payback, two-page Streamlit app; reuse `energy.hour_weights` and `optimize.closed_form`). Daily table: use `complete` days for statistics; 9 full-gap days have NaN energy.
 
 ## Commands
 
@@ -19,6 +19,8 @@ Environment is managed with `uv` (Python 3.13 pinned; 3.14 avoided for package c
 uv sync                                          # install deps
 uv run python -m solar_gjilan.download           # fetch + cache raw data (skips existing; --force, --only pvgis|openmeteo)
 uv run python -m solar_gjilan.clean              # build data/processed/ (hourly, daily, quality_report.json), offline
+uv run python -m solar_gjilan.energy             # M2 numbers → data/processed/energy_summary.json, offline
+uv run python -m solar_gjilan.optimize           # M3 tilt → optimize_summary.json (also model, probability → *_summary.json)
 uv run python scripts/make_figures.py            # regenerate reports/figures/*.png
 uv run pytest                                    # all tests (offline, use tests/fixtures/)
 uvx basedpyright --pythonpath .venv/bin/python   # type check, must stay at 0 errors (pandas-stubs is a dev dep)
@@ -31,9 +33,9 @@ npx @marp-team/marp-cli --no-stdin reports/slides/hw1_idea.md --html -o reports/
 
 Package `src/solar_gjilan/` (src layout, installed editable by `uv sync`); notebooks in `notebooks/` (one per milestone) only call into it. Figures go through `plots.py` (fixed palette, `apply_style`, `save`) so script, notebook and slides share identical PNGs.
 
-Existing: `config` (all constants/paths/endpoints) → `download` (cache API responses to `data/raw/` as JSON + flat CSV) → `data` (raw loaders return UTC-indexed DataFrames; `daily_energy`, `sunniest_day`, `quick_summary`) → `sun` (pvlib sun position, Newton sunrise) → `clean` (align, checks, gap flag/fill, daily table, quality report; `load_hourly`/`load_daily` are the entry point for all later milestones) → `derivatives` (forward/central differences, dα/dt error study, dP/dt ramps) → `plots`.
+Existing: `config` (all constants/paths/endpoints) → `download` (cache API responses to `data/raw/` as JSON + flat CSV) → `data` (raw loaders return UTC-indexed DataFrames; `daily_energy`, `sunniest_day`, `quick_summary`) → `sun` (pvlib sun position, Newton sunrise) → `clean` (align, checks, gap flag/fill, daily table, quality report; `load_hourly`/`load_daily` are the entry point for all later milestones) → `derivatives` (forward/central differences, dα/dt error study, dP/dt ramps) → `power` (sun/normal vectors, cos θ = S Nᵀ, isotropic POA via `poa_arrays` which broadcasts over tilt/azimuth arrays for M3/M4, `pv_power` = `pvwatts_dc` at 25 °C, Ineichen `clearsky`) → `energy` (exact H0/FTC, rule error studies, `daily_kwh` with the `build_daily` rules, `yearly_kwh`, `clearsky_daily_kwh`, `hour_weights` (complete-day-mean yearly kWh as wᵀP), validation, CLI) → `optimize` (E(β) sweep, Brent, closed form A cos β + B sin β + C, months/seasons) → `model` (`daily_dataset` shared with probability, least squares, random forest, ablation, leave-one-year-out) → `probability` (clear-sky envelope, P(bad) per month, beta MLE, Markov chain, streaks) → `plots`.
 
-Planned, one module per stage: `power` (dot-product incidence, isotropic transposition to tilted plane, P = P_peak·POA/1000·(1−losses)) → `energy` (`scipy.integrate` trapezoid/Simpson, daily/yearly kWh) → `optimize` (tilt, then tilt+azimuth) → `model` (sklearn/numpy regression, probability of bad days).
+Planned: M4 extends `optimize` to tilt+azimuth. Final version adds a two-page Streamlit app in `app/` (Results + Math pages, see ROADMAP M4) that only calls the package.
 
 Defaults: 5 kWp system, 14 % losses, south-facing, albedo ρ for ground reflection.
 
@@ -59,7 +61,7 @@ Cached files: `data/raw/pvgis/input/hourly_horizontal_2005_2023.csv` (input), `d
 - Formulas use **solar time**; converting to clock time needs longitude correction (−25.9 min vs 15° E meridian) and the equation of time. Solar noon ≈ 11:34 CET.
 - `sin α = 0` gives geometric sunrise; published times use −0.833°. State which is used.
 - Regression features must **exclude radiation** (target leakage). Split by time: train 2005–2022, test 2023.
-- Bad day = daily kWh < 30 % of clear-sky kWh for that date.
+- Bad day = daily kWh < 30 % of clear-sky kWh for that date, using the calibrated clear sky (`probability.calibrate`); the raw Ineichen reference is too hazy.
 - PVGIS output is satellite-modelled, not metered; mention in limitations.
 
 ## Sanity checks (use as test expectations)
@@ -67,4 +69,5 @@ Cached files: `data/raw/pvgis/input/hourly_horizontal_2005_2023.csv` (input), `d
 - Noon elevation ≈ 71.0° (21 Jun), ≈ 24.1° (21 Dec)
 - Sunrise 21 Jun ≈ 4.44 h solar time; Newton from t₀ = 6 converges in 3–4 iterations
 - Clear June day, 5 kWp at 35° ≈ 33 kWh
-- Optimal tilt low-to-mid 30s°; ~+19 % vs flat (clear-sky)
+- Optimal tilt, real data (isotropic): 30° (+10.4 % vs flat); Hay-Davies 33°; PVcalc 35°. Clear-sky year: 39°, +23 % (the old ~34°/+19 % was a simplified estimate)
+- Bad day = kWh < 30 % of the calibrated clear sky (monthly 95th-percentile envelope): P(bad) ≈ 21 %
