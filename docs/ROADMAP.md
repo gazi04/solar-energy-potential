@@ -25,7 +25,7 @@ Answer, with real data and course math implemented in Python:
 | M1 | Data + sun geometry (v1.0) | HW2 | 6 | ✅ |
 | M2 | Power + integrals (v2.0) | HW3 | 8 | ✅ |
 | M3 | Optimization, regression, probability (v3.0) | HW4 | 9 | ✅ |
-| M4 | Extras: azimuth, temperature, payback, two-page app | part of vFinal | 10–12 | ⬜ |
+| M4 | Extras: azimuth, temperature, payback, two-page app | part of vFinal | 10–12 | 🟨 |
 | M5 | Report, slides, polish (vFinal) | Final delivery | 13 | ⬜ |
 | M6 | Presentation | Evaluation | 14–15 | ⬜ |
 
@@ -181,12 +181,27 @@ Detailed plan: [plans/M2_PLAN.md](plans/M2_PLAN.md).
 
 ---
 
-## M4 — Approved extras (weeks 10–12)
+## M4 — Approved extras (weeks 10–12) 🟨
 
-- [ ] **Azimuth optimization:** E(β, γ) grid, contour plot, partial derivatives ∂E/∂β, ∂E/∂γ (gradient = 0 at the optimum), maximum via `scipy.optimize.minimize` on −E
-- [ ] **Temperature derating:** cell temp model from air temp + irradiance, −0.4 %/°C above 25 °C, compare yearly kWh with/without
-- [ ] **Economic payback:** KESCO household tariff, system cost per kWp, payback years, sensitivity plot (price × cost)
-- [ ] (Optional) error propagation with differentials: dE ≈ (∂E/∂β) dβ
+Detailed plan: [plans/M4_PLAN.md](plans/M4_PLAN.md).
+
+- [x] **Azimuth optimization** (`orientation.py`, notebook 04 Part B § 10–16, fig20, `orientation_summary.json`, `tests/test_orientation.py`):
+  - [x] E(β, γ) grid 0–90° × 0–355° for 25 °C, free-standing, roof (exact row filter `optimize.active_rows`); polar map + zoom contour
+  - [x] `scipy.optimize.minimize` (L-BFGS-B) on −E: **30.2°, 179.6° (0.4° east of south)**, 6,716 kWh free-standing; PVcalc 35°, 1° east; closed form A cos β + R sin β cos(γ − γ*) + C: 29.5°, 180.0°
+  - [x] ∂E/∂β, ∂E/∂γ (`np.gradient` arrows, `scipy.differentiate.jacobian`: ∇E ≈ 1e-4 kWh/°); Hessian (`scipy.differentiate.hessian`) −1.37 / −0.37 kWh/°², D > 0, eigenvalues < 0; 25 °C Hessian = closed form within 0.1 % (ββ)
+  - [x] Household: within 1 % 22–40° tilt, 160–200° azimuth; SE/SW −4 %, E/W −11 … −15 % (best flat −8.9 %), north −20 … −33 % at 15–30°; E–W split −10.7 %
+- [x] **Temperature derating** (`temperature.py`, notebook `04_temperature_azimuth_payback` § 1–9, fig19, `temperature_summary.json`, `tests/test_temperature.py`):
+  - [x] Faiman cell temperature (`pvlib.temperature.faiman`, PVGIS c-Si coefficients: free-standing 26.9/6.2, roof 20.0/3.2) from PVGIS T2m + WS10m; power via `pvwatts_dc` with γ = −0.4 %/°C (`config.GAMMA_PDC`)
+  - [x] Yearly kWh at 35°: 6,977 (25 °C) → **6,700 free-standing (−4.0 %)**, **6,478 roof (−7.1 %)**; Aug −8 / −12 %, Dec–Jan +3 % (cold cells); energy-weighted cell 35 / 43 °C, max 70 / 83 °C
+  - [x] Validation: own vs PVcalc +6.5 % → **+2.2 %**; PVGIS extra loss / our temperature factor is flat −5.6 … −6.8 % every month (temperature explains the seasonal shape); waterfall own → PVcalc closes
+  - [x] Course math: rational function + asymptote (wind), partial derivatives ∂T/∂G, ∂T/∂W (checked vs `np.gradient`), tangent-line γ, P concave in G (chain rule), exact differential dE = (∂E/∂T_air) dT: +1 °C → −28 kWh/yr
+  - [x] Sensitivity: Ross, SAPM, PVsyst, Open-Meteo inputs (−4.0 … −4.9 %), γ −0.30 … −0.47 %/°C (−3.0 … −4.7 %); best tilt stays 30° (gain vs flat 9.8 % free, 9.3 % roof)
+- [x] **Economic payback** (`payback.py`, notebook 04 Part C § 17–24, fig21, `payback_summary.json`, `tests/test_payback.py`):
+  - [x] Value per kWh from hourly data with time-of-use tariff (day 9.05 / night 3.88 c, KESCO windows 07–22 / 08–23 h, + 8 % VAT): 2.0 % of PV energy in low-tariff hours → **9.66 c/kWh**; net metering
+  - [x] Base 5 kWp roof-mounted, 30° south, €860/kWp (C €4,300, S €627/yr): **simple 6.85 yr**, with 0.5 %/yr degradation 6.96, + 5 % discount **8.79 yr**; NPV €4,135 (25 yr), IRR 13.6 %, LCOE 4.93 c/kWh
+  - [x] Course math: rational T = C/(Ev), ∂T/∂v, ∂T/∂C, elasticities ±1, differentials (exact in C, convex in v); geometric series, limit S/(1 + r − g), L'Hôpital q → 1, log closed form = Newton (4 iterations); IRR by `brentq`
+  - [x] Scenarios (2023 price 15.3 yr discounted … > 800 block 4.6 yr), price × cost contour; per roof: west earns more per kWh than east (9.68 vs 9.50 c)
+- [x] (Optional) error propagation with differentials: at the optimum ∇E = 0 → 2nd-order Taylor ½ dxᵀ H dx (5° tilt error −17 kWh); at SE 30° first-order ∇E·dx good for azimuth, poor for tilt (curvature) → + 2nd order
 - [ ] (Optional) Taylor approximation of power near noon
 
 ### Interactive app (`app/`, Streamlit, two pages; decided 2026-11-28)
@@ -258,3 +273,9 @@ Runs offline on the laptop: `uv run streamlit run app/Home.py`. Reuses `solar_gj
 | 2026-11-28 | Interactive app planned (no longer optional): one Streamlit app, two pages: **Results** (tilt/azimuth → kWh, payback, bad-day chance) and **Math** (one interactive section per course topic: formula → slider → plot → interpretation). Only for the final version, not per homework (Marp slides stay for HWs). Math sections for M1/M2 topics can be built any time; results page after M3/M4 |
 | 2026-11-28 | M3 decisions F1–F13 ([M3_PLAN.md](plans/M3_PLAN.md), plan reviewed in three rounds incl. an independent critique): E(β) = wᵀP with complete-day-mean hour weights; grid primary, Brent cross-check; closed form A cos β + B sin β + C with concavity proven only for the unclipped model; isotropic headline (30°), other sky models as rows; clear-sky fix = monthly 95th-percentile envelope, interpolated (departure from "scale to the upper envelope": per month, not global; one global factor left 13.5 % > 1); regression/probability on the M2 35° system; raw clear sky as feature (calibration uses 2023); ablation ladder + leave-one-year-out added; beta fit KS D only (no p-values); runs modelled as a two-state Markov chain per season; modules `optimize`, `model`, `probability` with one JSON each. CLAUDE.md sanity corrected: optimum 30° real (+10.4 %), clear sky 39° (+23 %) |
 | 2026-11-28 | M3 finished: 100 tests pass, basedpyright 0 errors, processed M1/M2 files byte-identical. Findings: winter daily clearness is bimodal (beta misses it); bad-day streaks have a heavier tail than a first-order Markov chain (fog/inversion spells) |
+| 2026-12-03 | M4 step 1 decisions G1–G7 ([M4_PLAN.md](plans/M4_PLAN.md), three plan review rounds): Faiman model with PVGIS c-Si coefficients (JRC); inputs PVGIS T2m + WS10m (Open-Meteo instantaneous variables sit 50 min after the PVGIS sample on the same key, sensitivity row only; `clean.py` unchanged); free-standing for validation, roof-mounted as the realistic house value (payback/app default); γ −0.004 in `config.GAMMA_PDC`; `pv_power` default stays 25 °C so M2/M3 numbers stay identical; AOI/low-irradiance/spectral losses not modelled; tilt sweep reuses `optimize.monthly_kwh(mounting=…)` |
+| 2026-12-03 | M4 step 1 finished: 6,700 kWh/yr free-standing (−4.0 %), 6,478 roof (−7.1 %); own vs PVcalc +2.2 %; flat monthly residual vs PVGIS validates the seasonal shape; best tilt unchanged 30°. 109 tests pass, basedpyright 0 errors, all earlier processed files and fig01–18 byte-identical |
+| 2026-12-03 | M4 step 2 decisions H1–H7 ([M4_PLAN.md](plans/M4_PLAN.md), three plan review rounds): new module `orientation` with its own JSON (M3 files untouched); headline free-standing temperature, 25 °C and roof as rows; grid tilt 2° × azimuth 5° over the full circle, L-BFGS-B refines; exact row filter w > 0 & GHI > 0 (elevation > 0 is not exact); gradient/Hessian via `scipy.differentiate`; Taylor at the optimum, first-order differential at SE 30° |
+| 2026-12-03 | M4 step 2 finished: best 30.2° / 179.6° (south, 0.4° east), maximum confirmed (∇E ≈ 0, D > 0); roof table; 115 tests pass, basedpyright 0 errors, all earlier processed files and fig01–19 byte-identical |
+| 2026-12-03 | M4 step 3 decisions J1–J9 ([M4_PLAN.md](plans/M4_PLAN.md), three plan review rounds; student chose €860/kWp and net metering, and asked that day/night prices be respected): value = time-of-use tariff (≤ 800 kWh block) weighted by hourly PV production + 8 % VAT; net metering; base 5 kWp roof-mounted 30° south; three payback measures (simple, degradation 0.5 %/yr, + 5 % discount), lifetime 25 yr, no escalation in base; scenarios incl. net billing (40 % self-use assumed), night-price credit, inverter in year 12 (assumption); roof values from tariff-weighted sweeps; `payback` works from hourly data (no JSON dependency); tariffs from news reports of the ERO decision (stated caveat) |
+| 2026-12-03 | M4 step 3 finished: 9.66 c/kWh, simple payback 6.85 yr, discounted 8.79 yr, NPV €4,135, IRR 13.6 %; 124 tests pass, basedpyright 0 errors, all earlier processed files and fig01–20 byte-identical |
