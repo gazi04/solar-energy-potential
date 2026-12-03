@@ -959,3 +959,83 @@ def bad_days(cal: pd.DataFrame) -> Figure:
     ax2.legend(loc="lower left", fontsize=7.8)
     fig.tight_layout()
     return fig
+
+
+def temperature_derating(summary: dict, frame: pd.DataFrame) -> Figure:
+    """Figure 19: worst day (cell vs air temperature, power with and without derating),
+    the Faiman model as a rational function of wind, and the monthly loss vs PVGIS.
+
+    ``summary`` is ``temperature.build_summary()`` (or the loaded JSON), ``frame`` is
+    ``temperature.hourly_frame(hourly)``.
+    """
+    from solar_gjilan import temperature as temp
+
+    apply_style()
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14, 4.3), gridspec_kw={"width_ratios": [1.2, 1, 1.15]})
+
+    # (a) worst day
+    day = pd.Timestamp(summary["worst_day"]).date()
+    local = data.to_local(frame)
+    d = local[data.time_index(local).date == day]
+    t = _clock_hours(data.time_index(d)) + 10 / 60  # PVGIS samples at HH:10
+    ax1.plot(t, d["temp_air"], color=TEXT_2, linewidth=1.4, label="air")
+    ax1.plot(t, d["t_cell_free_standing"], color=SERIES[1], label="cell, free-standing")
+    ax1.plot(t, d["t_cell_roof_mounted"], color=SERIES[3], label="cell, roof-mounted")
+    ax1.axhline(25, color=TEXT_2, linewidth=0.8, linestyle=":")
+    ax1.set_ylabel("Temperature (°C)")
+    ax1.set_xlabel("Local clock time (h)")
+    ax1.set_xlim(4, 21)
+    ax1b = ax1.twinx()
+    ax1b.fill_between(t, d["p_free_standing_w"] / 1000, d["p_25_w"] / 1000, color=SERIES[0], alpha=0.25,
+                      linewidth=0, label="lost to heat (free)")
+    ax1b.plot(t, d["p_25_w"] / 1000, color=SERIES[0], linewidth=1.2, linestyle="--", label="power at 25 °C")
+    ax1b.plot(t, d["p_free_standing_w"] / 1000, color=SERIES[0], linewidth=1.6, label="power, free-standing")
+    ax1b.set_ylabel("Power (kW)")
+    ax1b.set_ylim(0, 5)
+    ax1b.grid(False)
+    ax1b.spines["right"].set_visible(True)
+    e25 = float(np.nansum(d["p_25_w"])) / 1000
+    ef = float(np.nansum(d["p_free_standing_w"])) / 1000
+    ax1.set_title(f"Hot day {day:%d %b %Y}: {e25:.1f} → {ef:.1f} kWh ({100 * (ef / e25 - 1):+.1f} %)")
+    h1, l1 = ax1.get_legend_handles_labels()
+    h2, l2 = ax1b.get_legend_handles_labels()
+    ax1.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=7.2)
+    ax1.set_ylim(0, max(80.0, float(d["t_cell_roof_mounted"].max()) * 1.35))
+
+    # (b) Faiman as a function of wind
+    w = np.linspace(0, 10, 201)
+    for g, c in zip((400, 700, 1000), (BLUE_RAMP[2], BLUE_RAMP[4], BLUE_RAMP[6])):
+        ax2.plot(w, np.asarray(temp.cell_temperature(g, 0.0, w)), color=c, label=f"G = {g} W/m²")
+    u0, u1 = temp.FAIMAN["free_standing"]
+    ax2.plot([0], [1000 / u0], "o", color=SERIES[1], markersize=6, zorder=5)
+    ax2.annotate(f"W = 0: G/U0 = {1000 / u0:.1f} °C", (0, 1000 / u0), xytext=(1.5, 1000 / u0 + 1.5), fontsize=8,
+                 color=TEXT)
+    ax2.axhline(0, color=TEXT_2, linewidth=0.8, linestyle=":")
+    ax2.text(3.2, 1.2, "asymptote: T_cell → T_air as W → ∞", fontsize=7.8, color=TEXT_2)
+    ax2.set_xlim(0, 10)
+    ax2.set_ylim(-1, 42)
+    ax2.set_xlabel("Wind speed W (m/s)")
+    ax2.set_ylabel("T_cell − T_air (°C)")
+    ax2.set_title(f"T_cell = T_air + G / ({u0} + {u1}·W)")
+    ax2.legend(loc="upper right", fontsize=7.8)
+
+    # (c) monthly loss vs PVGIS
+    ml = pd.DataFrame(summary["monthly_loss_pct"])
+    val = pd.DataFrame(summary["validation"]["monthly"])
+    m = np.arange(1, 13)
+    ax3.bar(m - 0.18, ml["free_standing"].to_numpy(dtype=float), width=0.36, color=SERIES[1], label="ours, free-standing")
+    ax3.bar(m + 0.18, ml["roof_mounted"].to_numpy(dtype=float), width=0.36, color=SERIES[3], label="ours, roof-mounted")
+    ax3.plot(m, val["pvgis_extra_loss_pct"].to_numpy(dtype=float), "o-", color=SERIES[0], markersize=4,
+             label="PVGIS, all extra losses")
+    ax3.plot(m, val["residual_pct"].to_numpy(dtype=float), "s--", color=TEXT_2, markersize=3.5, linewidth=1.2,
+             label="PVGIS after removing our temperature loss")
+    ax3.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax3.set_xticks(m, MONTH_ABBR)
+    ax3.grid(axis="x", visible=False)
+    ax3.set_ylabel("Change vs 25 °C cell (%)")
+    lo = summary["loss_pct"]
+    ax3.set_title(f"Yearly: {lo['free_standing']:.1f} % free, {lo['roof_mounted']:.1f} % roof")
+    ax3.legend(loc="lower center", fontsize=7.2, ncol=2)
+    ax3.set_ylim(-23, 6)
+    fig.tight_layout()
+    return fig

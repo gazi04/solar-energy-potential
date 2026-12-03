@@ -62,18 +62,24 @@ def prepare(hourly: pd.DataFrame, daily: pd.DataFrame, angles: pd.DataFrame | No
         "azimuth": angles["azimuth"].to_numpy(dtype=float),
         "w": energy.hour_weights(hourly, daily["complete"]),
         "month": data.time_index(data.to_local(hourly)).month.to_numpy(),
+        "temp_air": hourly["t2m_pvgis"].to_numpy(dtype=float),  # M4 temperature derating (decision G2)
+        "wind": hourly["ws10m_pvgis"].to_numpy(dtype=float),
     }
 
 
 # --- 1. E(β) -------------------------------------------------------------------------
 
 
-def monthly_kwh(inp: dict[str, np.ndarray], tilts: Any = TILTS, surface_azimuth: Any = cfg.PVLIB_AZIMUTH) -> np.ndarray:
+def monthly_kwh(inp: dict[str, np.ndarray], tilts: Any = TILTS, surface_azimuth: Any = cfg.PVLIB_AZIMUTH,
+                mounting: str | None = None) -> np.ndarray:
     """Mean kWh per calendar month (rows 1–12) for each panel orientation (columns).
 
     The yearly energy is the column sum. NaN hours (data gaps) only occur on
-    incomplete days, whose weight is 0.
+    incomplete days, whose weight is 0. ``mounting=None`` keeps the 25 °C cell
+    (M2/M3); ``"free_standing"`` or ``"roof_mounted"`` uses the Faiman cell
+    temperature for every orientation (M4, ``temperature.cell_temperature``).
     """
+    from solar_gjilan import temperature  # local import: temperature imports this module
     tilts = np.atleast_1d(np.asarray(tilts, dtype=float))
     az = np.broadcast_to(np.asarray(surface_azimuth, dtype=float), tilts.shape)
     onehot = (inp["month"][None, :] == np.arange(1, 13)[:, None]) * inp["w"][None, :]  # (12, N) weighted
@@ -82,7 +88,9 @@ def monthly_kwh(inp: dict[str, np.ndarray], tilts: Any = TILTS, surface_azimuth:
         sl = slice(s, s + CHUNK)
         g = power.poa_arrays(inp["ghi"], inp["bhi"], inp["dhi"], inp["elevation"], inp["azimuth"],
                              tilts[sl], az[sl])["global"]
-        out[:, sl] = onehot @ np.nan_to_num(power.pv_power(g)) / 1000
+        t_cell = 25.0 if mounting is None else temperature.cell_temperature(
+            g, inp["temp_air"][:, None], inp["wind"][:, None], mounting)
+        out[:, sl] = onehot @ np.nan_to_num(power.pv_power(g, temp_cell=t_cell)) / 1000
     return out
 
 

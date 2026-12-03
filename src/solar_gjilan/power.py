@@ -17,7 +17,7 @@ Course math: vectors and the dot product (linear algebra).
    used only to explain why isotropic is about 4 % below PVGIS.
 3. **Power.** ``pvlib.pvsystem.pvwatts_dc`` (Dobos 2014, PVWatts) at 25 °C cell
    temperature is exactly P = P_peak · POA / 1000; system losses (14 %) multiply
-   it. M4 swaps in the real cell temperature.
+   it. M4 passes the real cell temperature (``temperature.py``, Faiman model).
 4. **Clear sky.** Ineichen & Perez (2002) via pvlib, with the Linke turbidity
    climatology bundled with pvlib (Remund et al. 2003). Fine-resolution
    reference for the integration study and the "bad day" threshold in M3.
@@ -214,7 +214,7 @@ def pv_power(
     peak_kwp: float = cfg.PEAK_KWP,
     loss_pct: float = cfg.LOSS_PCT,
     temp_cell: Any = 25.0,
-    gamma_pdc: float = -0.004,
+    gamma_pdc: float = cfg.GAMMA_PDC,
 ) -> Any:
     """PV power [W] = P_peak · POA/1000 · (1 + γ·(T_cell − 25 °C)) · (1 − losses).
 

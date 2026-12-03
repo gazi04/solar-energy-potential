@@ -1,4 +1,4 @@
-"""Regenerate all M0–M3 figures into reports/figures/ from cached data.
+"""Regenerate all M0–M4 figures into reports/figures/ from cached data.
 
     uv run python scripts/make_figures.py
 """
@@ -9,6 +9,7 @@ matplotlib.use("Agg")
 
 from solar_gjilan import config as cfg  # noqa: E402
 from solar_gjilan import clean, data, energy, model, optimize, plots  # noqa: E402
+from solar_gjilan import temperature as temp  # noqa: E402
 from solar_gjilan import probability as prob  # noqa: E402
 
 FIGURE_YEAR = 2023
@@ -47,6 +48,7 @@ def main() -> None:
         "fig16_clearsky_reference": plots.clearsky_reference(ds),
         "fig17_daily_distribution": plots.daily_distribution(cal, prob.beta_fits(cal)),
         "fig18_bad_days": plots.bad_days(cal),
+        "fig19_temperature": plots.temperature_derating(temp.build_summary(hourly, daily), temp.hourly_frame(hourly)),
     }
     for name, fig in figures.items():
         print(f"saved {plots.save(fig, name).relative_to(cfg.ROOT)}")

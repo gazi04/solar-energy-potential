@@ -19,6 +19,7 @@ AZIMUTH = 0  # PVGIS convention: 0 = south, -90 = east, 90 = west
 PVLIB_AZIMUTH = 180 + AZIMUTH  # pvlib convention: clockwise from north, 180 = south
 ALBEDO = 0.2  # ground reflectance rho (grass; M2 decision E6)
 ALTITUDE_M = 515  # site altitude [m], from PVGIS PVcalc; used by the clear-sky model
+GAMMA_PDC = -0.004  # power temperature coefficient [1/°C] around 25 °C (STC); M4 decision G4
 
 # --- Paths -----------------------------------------------------------------
 ROOT = Path(__file__).resolve().parents[2]

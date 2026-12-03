@@ -67,7 +67,8 @@ def load_pvcalc(name: str = "optimal", path: Path | None = None) -> dict:
 
     Returns tilt, azimuth, yearly energy ``E_y`` (kWh), mean daily energy ``E_d``,
     yearly in-plane irradiation ``H_y`` (kWh/m²), interannual std ``SD_y`` (kWh)
-    and total loss ``l_total`` (%).
+    and losses in %: ``l_total``, angle of incidence ``l_aoi``, spectral ``l_spec``,
+    temperature and low irradiance ``l_tg`` (PVGIS sends ``l_spec`` as a string).
     """
     payload = json.loads((path or pvcalc_path(name)).read_text())
     mount = payload["inputs"]["mounting_system"]["fixed"]
@@ -80,6 +81,9 @@ def load_pvcalc(name: str = "optimal", path: Path | None = None) -> dict:
         "H_y": totals["H(i)_y"],
         "SD_y": totals["SD_y"],
         "l_total": totals["l_total"],
+        "l_aoi": float(totals["l_aoi"]),
+        "l_spec": float(totals["l_spec"]),
+        "l_tg": float(totals["l_tg"]),
     }
 
 
