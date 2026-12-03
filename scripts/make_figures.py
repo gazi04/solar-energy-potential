@@ -10,6 +10,7 @@ matplotlib.use("Agg")
 from solar_gjilan import config as cfg  # noqa: E402
 from solar_gjilan import clean, data, energy, model, optimize, plots  # noqa: E402
 from solar_gjilan import orientation as ori  # noqa: E402
+from solar_gjilan import payback as pay  # noqa: E402
 from solar_gjilan import temperature as temp  # noqa: E402
 from solar_gjilan import probability as prob  # noqa: E402
 
@@ -51,6 +52,7 @@ def main() -> None:
         "fig18_bad_days": plots.bad_days(cal),
         "fig19_temperature": plots.temperature_derating(temp.build_summary(hourly, daily), temp.hourly_frame(hourly)),
         "fig20_orientation": plots.orientation(ori.build_summary(hourly, daily)),
+        "fig21_payback": plots.payback(pay.build_summary(hourly, daily)),
     }
     for name, fig in figures.items():
         print(f"saved {plots.save(fig, name).relative_to(cfg.ROOT)}")

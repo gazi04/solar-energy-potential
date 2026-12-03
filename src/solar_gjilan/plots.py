@@ -1137,3 +1137,93 @@ def orientation(summary: dict) -> Figure:
     ax3.set_title("Each direction at its own best tilt")
     fig.tight_layout()
     return fig
+
+
+def payback(summary: dict) -> Figure:
+    """Figure 21: cumulative discounted cash flow, payback over price × cost, payback by roof direction.
+
+    ``summary`` is ``payback.build_summary()`` (or the loaded ``payback_summary.json``).
+    """
+    apply_style()
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.5, 4.6), gridspec_kw={"width_ratios": [1.1, 1.1, 1]})
+    b = summary["base"]
+    sc = summary["scenarios"]
+
+    # (a) cumulative discounted cash flow
+    cf = summary["cash_flows"]
+    labels = {"base": ("base: 9.66 c/kWh, €860/kWp", SERIES[0], "-"),
+              "cost_600_per_kwp": ("€600/kWp", SERIES[2], "-"),
+              "block_above_800": ("> 800 kWh/month block", SERIES[3], "-"),
+              "surplus_at_night_price": ("surplus credited at night price", SERIES[1], "-"),
+              "inverter_year12": ("inverter replaced in year 12 (assumed)", TEXT_2, "--")}
+    for k, (lab, col, ls) in labels.items():
+        y = np.asarray(list(cf[k].values()), dtype=float)
+        ax1.plot(np.arange(y.size), y / 1000, color=col, linestyle=ls, linewidth=1.8 if k == "base" else 1.3, label=lab)
+        n = sc[k]["discounted_years"]
+        if n is not None and np.isfinite(n):
+            ax1.plot([n], [0], "o", color=col, markersize=5, markeredgecolor=SURFACE, zorder=5)
+    ax1.axhline(0, color=TEXT, linewidth=0.8)
+    ax1.set_xlim(0, 25)
+    ax1.set_xlabel("Year")
+    ax1.set_ylabel("Cumulative discounted cash flow (k€)")
+    ax1.set_title(f"Base pays back in {b['discounted_years']:.1f} yr (5 % discount)")
+    ax1.legend(loc="upper left", fontsize=7.2)
+
+    # (b) payback over value × cost
+    s = summary["sensitivity"]
+    pr = 100 * np.asarray(s["prices"], dtype=float)
+    co = np.asarray(s["costs"], dtype=float)
+    disc = np.array([[np.nan if v is None else v for v in row] for row in s["discounted"]], dtype=float)
+    vv, cc = np.meshgrid(pr, co, indexing="ij")
+    levels = [2, 4, 6, 8, 10, 12, 15, 20, 25]
+    cs = ax2.contourf(vv, cc, np.nan_to_num(disc, nan=30.0), levels=[0] + levels + [30], cmap=SEQ_CMAP.reversed())
+    ax2.contour(vv, cc, np.nan_to_num(disc, nan=30.0), levels=levels, colors=[SURFACE], linewidths=0.6)
+    cb = fig.colorbar(cs, ax=ax2, shrink=0.85)
+    cb.set_label("Discounted payback (years; > 25 = never)", color=TEXT_2)
+    kwh = b["kwh"]
+    kwp = summary["inputs"]["kwp"]
+    for t in (5, 10):  # simple payback rays: C = T·E·v
+        ax2.plot(pr, t * kwh * pr / 100 / kwp, color=TEXT, linestyle="--", linewidth=0.9)
+        y_lab = 1150.0 if t == 10 else 1000.0
+        x_lab = y_lab * kwp * 100 / (t * kwh)
+        ax2.text(x_lab + 0.15, y_lab, f"simple {t} yr", fontsize=7.2, color=TEXT, ha="left", va="center",
+                 bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 1.0, "alpha": 0.85})
+    pts = {"base": ("base", (6, -12)), "ero_average_8.82c": ("ERO avg", (-6, 6)),
+           "price_2023_6c": ("2023 price", (-8, 6)), "surplus_at_night_price": ("night credit", (4, -12)),
+           "block_above_800": ("> 800 block", (-20, 7)), "cost_600_per_kwp": ("€600/kWp", (5, 4))}
+    for k, (lab, off) in pts.items():
+        x, y = 100 * sc[k]["value_eur_per_kwh"], sc[k]["cost_eur"] / kwp
+        ax2.plot([x], [y], "o", color=SERIES[1] if k == "base" else SURFACE, markersize=6 if k == "base" else 4.5,
+                 markeredgecolor=TEXT, zorder=5)
+        ax2.annotate(lab, (x, y), xytext=off, textcoords="offset points", fontsize=7.2, color=TEXT,
+                     ha="right" if off[0] < 0 else "left",
+                     bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 0.8, "alpha": 0.85})
+    ax2.set_xlim(pr.min(), pr.max())
+    ax2.set_ylim(co.min(), co.max())
+    ax2.set_xlabel("Value per kWh incl. VAT (c)")
+    ax2.set_ylabel("System cost (€/kWp)")
+    ax2.set_title("Payback over price × cost")
+    ax2.grid(False)
+
+    # (c) payback by roof direction, 30°
+    roofs = summary["roofs"]
+    names = list(roofs["simple_years"]["30"].keys())
+    simple = np.array([roofs["simple_years"]["30"][n] for n in names], dtype=float)
+    disc_r = np.array([np.nan if roofs["discounted_years"]["30"][n] is None else roofs["discounted_years"]["30"][n]
+                       for n in names], dtype=float)
+    cents = [roofs["cent_per_kwh"]["30"][n] for n in names]
+    x = np.arange(len(names))
+    ax3.bar(x - 0.18, simple, width=0.36, color=SERIES[0], label="simple")
+    ax3.bar(x + 0.18, disc_r, width=0.36, color=BLUE_RAMP[2], label="discounted (5 %)")
+    for xi, v, c in zip(x, disc_r, cents):
+        ax3.text(xi, v + 0.4, f"{c:.2f}", ha="center", fontsize=7, color=TEXT_2)
+    ax3.axhline(b["simple_years"], color=SERIES[1], linewidth=0.9, linestyle=":")
+    ax3.set_xticks(x, names)
+    ax3.grid(axis="x", visible=False)
+    ax3.set_ylim(0, max(np.nanmax(disc_r) * 1.18, 10))
+    ax3.set_ylabel("Payback (years)")
+    ax3.set_xlabel("Roof facing (30° pitch); labels: c/kWh")
+    ax3.set_title("Payback by roof direction")
+    ax3.legend(loc="upper center", fontsize=7.5)
+    fig.tight_layout()
+    return fig
