@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
+from typing import cast
 
 import matplotlib.dates
 import matplotlib.pyplot as plt
@@ -16,6 +17,7 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
+from matplotlib.projections.polar import PolarAxes
 
 from solar_gjilan import config as cfg
 from solar_gjilan import data, sun
@@ -1037,5 +1039,101 @@ def temperature_derating(summary: dict, frame: pd.DataFrame) -> Figure:
     ax3.set_title(f"Yearly: {lo['free_standing']:.1f} % free, {lo['roof_mounted']:.1f} % roof")
     ax3.legend(loc="lower center", fontsize=7.2, ncol=2)
     ax3.set_ylim(-23, 6)
+    fig.tight_layout()
+    return fig
+
+
+def orientation(summary: dict) -> Figure:
+    """Figure 20: yearly energy over tilt × azimuth (polar map), the optimum with ∇E arrows and the
+    Taylor ellipse, and the loss per roof direction at its best tilt.
+
+    ``summary`` is ``orientation.build_summary()`` (or the loaded ``orientation_summary.json``).
+    """
+    from solar_gjilan import orientation as ori
+
+    apply_style()
+    tilts = np.asarray(summary["tilts"], dtype=float)
+    az = np.asarray(summary["azimuths"], dtype=float)
+    head = summary["mountings"][summary["headline"]]
+    e = np.asarray(head["grid_kwh"], dtype=float)
+    b = head["best"]
+    pct = 100 * (e / b["kwh"] - 1)
+
+    fig = plt.figure(figsize=(14.5, 4.9))
+    ax1 = cast(PolarAxes, fig.add_subplot(1, 3, 1, projection="polar"))
+    ax2 = fig.add_subplot(1, 3, 2)
+    ax3 = fig.add_subplot(1, 3, 3)
+
+    # (a) polar map, closed at 360° = 0°
+    az_c = np.append(az, 360.0)
+    pct_c = np.concatenate([pct, pct[:, :1]], axis=1)
+    th, rr = np.meshgrid(np.deg2rad(az_c), tilts)
+    levels = np.arange(-60, 0.1, 5)
+    cf = ax1.contourf(th, rr, np.clip(pct_c, -60, 0), levels=levels, cmap=SEQ_CMAP)
+    ax1.contour(th, rr, pct_c, levels=[-5, -2, -1], colors=[SURFACE], linewidths=[0.8, 0.8, 1.2])
+    ax1.plot([np.deg2rad(b["azimuth"])], [b["tilt"]], "o", color=SERIES[1], markersize=7, markeredgecolor=SURFACE)
+    ax1.set_theta_zero_location("N")
+    ax1.set_theta_direction(-1)
+    ax1.set_thetagrids([0, 45, 90, 135, 180, 225, 270, 315], ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])
+    ax1.set_rlim(0, 90)
+    ax1.set_rticks([15, 30, 45, 60, 75, 90])
+    ax1.tick_params(axis="y", labelsize=7, labelcolor=TEXT_2)
+    ax1.grid(color=GRID, linewidth=0.6)
+    ax1.set_title("Energy vs orientation\nradius = tilt, angle = facing; rings −1/−2/−5 %", pad=14)
+    cb = fig.colorbar(cf, ax=ax1, shrink=0.75, pad=0.1)
+    cb.set_label("% of best orientation", color=TEXT_2)
+
+    # (b) zoom: contour, ∇E arrows, Taylor ellipse
+    tsel = (tilts >= 10) & (tilts <= 50)
+    asel = (az >= 130) & (az <= 230)
+    tz, az_z, pz = tilts[tsel], az[asel], pct[np.ix_(tsel, asel)]
+    gg, bb = np.meshgrid(az_z, tz)
+    cz = ax2.contourf(gg, bb, pz, levels=[-12, -10, -8, -6, -5, -4, -3, -2, -1, 0], cmap=SEQ_CMAP)
+    c1 = ax2.contour(gg, bb, pz, levels=[-1], colors=[TEXT], linewidths=1.2)
+    ax2.clabel(c1, fmt=lambda v: "true −1 %", fontsize=7.5)
+    d = ori.grid_partials(e, tilts, az)
+    sub_t, sub_a = slice(None, None, 3), slice(None, None, 2)
+    ax2.quiver(gg[sub_t, sub_a], bb[sub_t, sub_a],
+               d["dE_dgamma"][np.ix_(tsel, asel)][sub_t, sub_a], d["dE_dbeta"][np.ix_(tsel, asel)][sub_t, sub_a],
+               color=TEXT_2, angles="xy", scale_units="xy", scale=8, width=0.004)
+    h = np.asarray(b["hessian_kwh_per_deg2"], dtype=float)
+    lam, vec = np.linalg.eigh(h)
+    t = np.linspace(0, 2 * np.pi, 200)
+    radii = np.sqrt(2 * 0.01 * b["kwh"] / np.abs(lam))  # ½ dxᵀ H dx = −1 % of E*
+    ell = vec @ (radii[:, None] * np.vstack([np.cos(t), np.sin(t)]))  # rows: (dβ, dγ)
+    ax2.plot(b["azimuth"] + ell[1], b["tilt"] + ell[0], color=SERIES[1], linestyle="--", linewidth=1.6,
+             label="Taylor: ½ dxᵀ H dx = −1 %")
+    ax2.plot([b["azimuth"]], [b["tilt"]], "o", color=SERIES[1], markersize=7, markeredgecolor=SURFACE,
+             label=f"max {b['tilt']:.1f}°, {b['azimuth']:.1f}° (∇E = 0)")
+    ax2.set_xlabel("Azimuth γ (°, 180 = south)")
+    ax2.set_ylabel("Tilt β (°)")
+    ax2.grid(False)
+    ax2.set_title("Near the optimum: ∇E arrows point uphill")
+    ax2.legend(loc="lower left", fontsize=7.5, facecolor=SURFACE, frameon=True, edgecolor=SURFACE)
+
+    # (c) best tilt per direction and its loss
+    names = {"free_standing": ("free-standing", SERIES[1]), "25C": ("25 °C cell", TEXT_2),
+             "roof_mounted": ("roof-mounted", SERIES[3])}
+    for k, (lab, col) in names.items():
+        r = summary["mountings"][k]
+        ref = summary["mountings"][k]["best"]["kwh"]
+        pk = 100 * (np.asarray(r["grid_kwh"], dtype=float).max(axis=0) / ref - 1)
+        ax3.plot(az, pk, color=col, linewidth=1.6 if k == "free_standing" else 1.1, label=f"loss at best tilt, {lab}")
+    ax3.set_xticks([0, 45, 90, 135, 180, 225, 270, 315], ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])
+    ax3.set_xlim(0, 355)
+    ax3.set_ylim(-10, 0.5)
+    ax3.set_ylabel("% of best orientation")
+    ax3.set_xlabel("Roof facing")
+    ax3b = ax3.twinx()
+    ax3b.step(az, np.asarray(head["by_azimuth"]["best_tilt"], dtype=float), where="mid", color=SERIES[0],
+              linewidth=1.2, label="best tilt (free-standing)")
+    ax3b.set_ylim(0, 60)
+    ax3b.set_ylabel("Best tilt (°)")
+    ax3b.grid(False)
+    ax3b.spines["right"].set_visible(True)
+    h1, l1 = ax3.get_legend_handles_labels()
+    h2, l2 = ax3b.get_legend_handles_labels()
+    ax3.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=7.2)
+    ax3.set_title("Each direction at its own best tilt")
     fig.tight_layout()
     return fig

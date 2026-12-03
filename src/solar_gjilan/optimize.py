@@ -67,6 +67,17 @@ def prepare(hourly: pd.DataFrame, daily: pd.DataFrame, angles: pd.DataFrame | No
     }
 
 
+def active_rows(inp: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Only the rows that can change E: weight > 0 and GHI > 0 (M4 step 2 speed-up, exact).
+
+    A row with zero weight adds nothing, and zero GHI means zero beam, sky and ground light on
+    any panel. (Filtering on sun elevation > 0 is *not* exact: a few HH:10 samples have light
+    while the geometric sun is just below the horizon.) About half the rows remain.
+    """
+    keep = (inp["w"] > 0) & (np.nan_to_num(inp["ghi"]) > 0)
+    return {k: v[keep] for k, v in inp.items()}
+
+
 # --- 1. E(β) -------------------------------------------------------------------------
 
 
@@ -145,6 +156,35 @@ def closed_form(inp: dict[str, np.ndarray], surface_azimuth: float = cfg.PVLIB_A
     out["R"] = np.hypot(out["A"], out["B"])
     out["beta_star"] = np.rad2deg(np.arctan2(out["B"], out["A"]))
     return out
+
+
+def closed_form_2d(inp: dict[str, np.ndarray], albedo: float = cfg.ALBEDO) -> dict[str, float]:
+    """Unclipped E(β, γ) = A cos β + sin β (B1 cos γ + B2 sin γ) + C = A cos β + R sin β cos(γ − γ*) + C.
+
+    With cos θ = sin α cos β + cos α sin β cos(A − γ), the beam term splits into the parts of the
+    sun's horizontal direction along north (cos A) and east (sin A):
+    B1 = k Σ w DNI cos α cos A, B2 = k Σ w DNI cos α sin A. Amplitude–phase form: R = √(B1² + B2²),
+    γ* = atan2(B2, B1) (energy-weighted mean direction of the beam light), tan β* = R / A.
+    A and C are those of ``closed_form``; at γ = 180° (south) B1 cos γ + B2 sin γ = −B1 equals its B.
+    """
+    ghi, bhi, dhi = (np.nan_to_num(inp[c]) for c in ("ghi", "bhi", "dhi"))
+    elev, az = np.deg2rad(inp["elevation"]), np.deg2rad(inp["azimuth"])
+    dni = np.nan_to_num(power.beam_normal(bhi, inp["elevation"]))
+    wk = inp["w"] * K_KWH
+    a = float((wk * (bhi + dhi / 2 - albedo * ghi / 2)).sum())
+    c = float((wk * (dhi / 2 + albedo * ghi / 2)).sum())
+    b1 = float((wk * dni * np.cos(elev) * np.cos(az)).sum())
+    b2 = float((wk * dni * np.cos(elev) * np.sin(az)).sum())
+    r = float(np.hypot(b1, b2))
+    return {"A": a, "B1": b1, "B2": b2, "C": c, "R": r,
+            "beta_star": float(np.rad2deg(np.arctan2(r, a))),
+            "gamma_star": float(np.rad2deg(np.arctan2(b2, b1)) % 360)}
+
+
+def closed_form_2d_surface(cf: dict[str, float], tilts: Any, azimuths: Any) -> np.ndarray:
+    """E(β, γ) of the unclipped model (``tilts`` and ``azimuths`` broadcast)."""
+    b, g = np.deg2rad(np.asarray(tilts, dtype=float)), np.deg2rad(np.asarray(azimuths, dtype=float))
+    return cf["A"] * np.cos(b) + np.sin(b) * (cf["B1"] * np.cos(g) + cf["B2"] * np.sin(g)) + cf["C"]
 
 
 def closed_form_curve(abc: pd.Series | dict[str, float], tilts: Any = TILTS) -> np.ndarray:

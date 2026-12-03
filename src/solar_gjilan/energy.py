@@ -395,11 +395,19 @@ def _jsonable(obj: Any, nd: int = 4) -> Any:
         return {str(c): _jsonable(obj[c], nd) for c in obj.columns}
     if isinstance(obj, pd.Series):
         return {str(k): _jsonable(v, nd) for k, v in obj.items()}
+    if isinstance(obj, np.ndarray):  # arrays are rounded element-wise; plain lists pass through unchanged
+        return _jsonable_list(obj.tolist(), nd)
     if isinstance(obj, (float, np.floating)):
         return round(float(obj), nd)
     if isinstance(obj, (np.integer,)):
         return int(obj)
     return obj
+
+
+def _jsonable_list(obj: Any, nd: int) -> Any:
+    if isinstance(obj, list):
+        return [_jsonable_list(v, nd) for v in obj]
+    return _jsonable(obj, nd)
 
 
 def build_summary(hourly: pd.DataFrame | None = None, daily: pd.DataFrame | None = None) -> dict[str, Any]:
