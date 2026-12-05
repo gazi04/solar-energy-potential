@@ -1,0 +1,258 @@
+"""Math page: one interactive tab per course topic (formula → slider → live plot → interpretation).
+
+Every number comes from the package (``sun``, ``derivatives``, ``energy``, ``optimize``, ``orientation``,
+``model``, ``probability``); figures from ``plots.math_*``. Each tab is an ``st.fragment``, so moving a
+slider re-runs only that tab.
+"""
+
+import numpy as np
+import streamlit as st
+from scipy import integrate, stats
+
+from common import beta_fit_season, daily_dataset, day_label, load_summary, show
+from solar_gjilan import derivatives, energy, model, optimize, orientation, plots, sun
+
+# (tab label, title, syllabus label, milestone); labels match the notebook headings
+SECTIONS = [
+    ("Derivatives", "Derivatives: rate of change of the sun elevation", "weeks 4–5", "M1"),
+    ("Differences", "Numerical differences: forward vs central", "weeks 4–5", "M1"),
+    ("Newton", "Newton's method: sunrise", "week 6", "M1"),
+    ("FTC", "Antiderivative and the Fundamental Theorem of Calculus", "weeks 8–9", "M2"),
+    ("Trapezoid vs Simpson", "Trapezoid vs Simpson", "weeks 8–9", "M2"),
+    ("Optimization", "Optimization: best tilt and azimuth", "weeks 6–7 (+ weeks 4–6: partial derivatives)", "M3, M4"),
+    ("Regression + probability", "Regression and probability", "first-lecture topics", "M3"),
+]
+
+
+def header(i: int) -> None:
+    _, title, weeks, milestone = SECTIONS[i]
+    st.subheader(title)
+    st.caption(f"Syllabus {weeks} · {milestone} · Gjilan φ = 42.46° N")
+
+
+def day_slider(key: str, default: int = 172) -> int:
+    n = st.slider("Day of year", 1, 365, default, key=key, help="172 = 21 June, 355 = 21 December.")
+    st.caption(f"Day {n} = {day_label(n)}")
+    return n
+
+
+@st.fragment
+def tab_derivatives() -> None:
+    header(0)
+    st.latex(r"\sin\alpha = \sin\varphi\sin\delta + \cos\varphi\cos\delta\cos h,\qquad h = 15^\circ\,(t-12)")
+    st.latex(r"\cos\alpha\,\frac{d\alpha}{dt} = -\cos\varphi\cos\delta\sin h\,\frac{dh}{dt}"
+             r"\;\Rightarrow\;\frac{d\alpha}{dt} = -\frac{\cos\varphi\cos\delta\sin h}{\cos\alpha}\cdot\frac{\pi}{12}")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        n = day_slider("d_day")
+        t = st.slider("Solar time t (h)", 0.0, 24.0, 9.0, step=0.25, key="d_t")
+        rate = float(sun.elevation_rate(n, t))
+        st.metric("Elevation α", f"{float(sun.elevation_formula(n, t)):.1f}°")
+        st.metric("dα/dt (chain rule)", f"{rate:+.2f} °/h")
+    with c2:
+        show(plots.math_elevation(n, t))
+    noon = float(sun.elevation_formula(n, 12.0))
+    st.success(f"The sun is {'rising' if rate > 0 else 'sinking' if rate < 0 else 'at its highest'} at "
+               f"{abs(rate):.1f}° per hour. At solar noon dα/dt = 0: the maximum, α = {noon:.1f}°.")
+
+
+@st.fragment
+def tab_differences() -> None:
+    header(1)
+    st.latex(r"\text{forward: } \frac{f(t+\Delta t)-f(t)}{\Delta t} = f'(t) + \tfrac{f''(t)}{2}\Delta t + \dots"
+             r"\qquad \text{central: } \frac{f(t+\Delta t)-f(t-\Delta t)}{2\Delta t} = f'(t) + "
+             r"\tfrac{f'''(t)}{6}\Delta t^2 + \dots")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        n = day_slider("x_day")
+        t = st.slider("Solar time t (h)", 6.0, 18.0, 10.5, step=0.25, key="x_t")
+        dt_min = st.select_slider("Step Δt (min)", [1, 2, 5, 10, 15, 20, 30, 45, 60], value=30, key="x_dt")
+        exact = float(sun.elevation_rate(n, t))
+
+        def f(x: np.ndarray) -> np.ndarray:
+            return np.asarray(sun.elevation_formula(n, x), dtype=float)
+
+        fwd = float(derivatives.forward_diff(f, np.array(t), dt_min / 60))
+        cen = float(derivatives.central_diff(f, np.array(t), dt_min / 60))
+        st.metric("Exact dα/dt", f"{exact:+.4f} °/h")
+        st.metric("Forward", f"{fwd:+.4f} °/h", f"error {fwd - exact:+.4f}", delta_color="off")
+        st.metric("Central", f"{cen:+.4f} °/h", f"error {cen - exact:+.4f}", delta_color="off")
+    with c2:
+        show(plots.math_differences(n, t, dt_min))
+    st.success("Halving Δt halves the forward error (O(Δt)) but quarters the central error (O(Δt²)): "
+               "the f″ terms cancel in the central formula.")
+
+
+@st.fragment
+def tab_newton() -> None:
+    header(2)
+    st.latex(r"f(t) = \sin\alpha(t) - \sin\alpha_0,\qquad t_{k+1} = t_k - \frac{f(t_k)}{f'(t_k)},\qquad "
+             r"f'(t) = -\cos\varphi\cos\delta\sin h\cdot\frac{\pi}{12}")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        n = day_slider("n_day")
+        t0 = st.slider("Start t₀ (h)", 0.5, 11.5, 6.0, step=0.5, key="n_t0",
+                       help="t₀ = 12 is not allowed: f′(12) = 0 (horizontal tangent), Newton divides by zero.")
+        kind = st.radio("Sunrise", ["geometric (α₀ = 0°)", "apparent (α₀ = −0.833°)"], key="n_kind")
+        alpha0 = 0.0 if kind.startswith("geometric") else -0.8333
+        root, table = sun.newton_table(n, t0, alpha0)
+        exact = float(sun.sunrise_exact(n, alpha0))
+        st.metric("Newton root", f"{root:.4f} h", f"{len(table) - 1} iterations", delta_color="off")
+        st.metric("Exact (cos h₀ = −tan φ tan δ)", f"{exact:.4f} h")
+    with c2:
+        show(plots.math_newton(n, table, alpha0))
+    st.dataframe(table.rename(columns={"k": "k", "t_k": "t_k (h)", "error": "|t_k − root|"}),
+                 hide_index=True, width="content")
+    if 0 <= root <= 12:
+        st.success(f"Sunrise at {root:.2f} h solar time ({int(root)}:{round(60 * (root % 1)):02d}). Near the root "
+                   "the error is roughly squared each step (quadratic convergence).")
+    else:
+        st.warning(f"Converged to t = {root:.2f} h: a root of the periodic function, not today's sunrise. "
+                   "Near noon the tangent is almost flat, so the first step jumps far away. Start closer to sunrise.")
+
+
+@st.fragment
+def tab_ftc() -> None:
+    header(3)
+    st.latex(r"H_0 = \int_{t_{sr}}^{t_{ss}} I_0\sin\alpha(t)\,dt = \frac{24}{\pi}\,I_0\left(\cos\varphi\cos\delta"
+             r"\sin\omega_s + \omega_s\sin\varphi\sin\delta\right),\qquad \cos\omega_s = -\tan\varphi\tan\delta")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        n = day_slider("f_day")
+        sr = float(sun.sunrise_exact(n))
+        exact = energy.h0_exact(n)
+        quad = integrate.quad(lambda t: float(energy.g0_curve(n, t)), sr, 24 - sr)[0]
+        st.metric("H0 exact (antiderivative)", f"{exact / 1000:.4f} kWh/m²")
+        st.metric("H0 numeric (scipy quad)", f"{quad / 1000:.4f} kWh/m²", f"diff {quad - exact:+.1e} Wh/m²",
+                  delta_color="off")
+        st.metric("Day length", f"{24 - 2 * sr:.2f} h")
+    with c2:
+        show(plots.math_ftc(n))
+    ratio = energy.h0_exact(172) / energy.h0_exact(355)
+    st.success(f"Area under the curve = energy per m² above the atmosphere. Antiderivative and numeric value agree. "
+               f"21 June gets {ratio:.1f}× the energy of 21 December (higher sun and longer day).")
+
+
+@st.fragment
+def tab_rules() -> None:
+    header(4)
+    st.latex(r"T_n = h\left[\tfrac{y_0}{2} + y_1 + \dots + y_{n-1} + \tfrac{y_n}{2}\right],\qquad "
+             r"S_n = \tfrac{h}{3}\left[y_0 + 4y_1 + 2y_2 + \dots + 4y_{n-1} + y_n\right]")
+    st.latex(r"|E_T| \le \tfrac{(b-a)h^2}{12}\max|f''|,\qquad |E_S| \le \tfrac{(b-a)h^4}{180}\max|f^{(4)}|")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        n = day_slider("r_day")
+        intervals = st.slider("Intervals n (even)", 2, 64, 6, step=2, key="r_n")
+        part = st.radio("Interval", ["sunrise → sunset", "sunrise → noon"], key="r_part")
+        half = part.endswith("noon")
+        sr = float(sun.sunrise_exact(n))
+        a, b = sr, 12.0 if half else 24 - sr
+        exact = energy.h0_exact(n) / (2 if half else 1)
+        err = energy.rule_errors(lambda t: energy.g0_curve(n, t), a, b, exact, [intervals])
+        st.metric("Exact", f"{exact:,.1f} Wh/m²")
+        for col, lab in (("riemann", "Riemann error"), ("trapezoid", "Trapezoid error"), ("simpson", "Simpson error")):
+            st.metric(lab, f"{float(err[col].iloc[0]):.2e} Wh/m²")
+    with c2:
+        show(plots.math_rules(n, intervals, half))
+    if half:
+        st.success("Up to noon the end value is not 0: errors fall like h (Riemann), h² (trapezoid), h⁴ (Simpson). "
+                   "Doubling n divides the Simpson error by 16.")
+    else:
+        st.success("Over the whole day the curve is 0 at both ends, so left Riemann = trapezoid (same sum). "
+                   "Simpson still wins: h⁴ instead of h².")
+
+
+@st.fragment
+def tab_optimization() -> None:
+    header(5)
+    opt, ori = load_summary("optimize"), load_summary("orientation")
+    st.latex(r"E(\beta) \approx A\cos\beta + B\sin\beta + C,\qquad E'(\beta) = -A\sin\beta + B\cos\beta = 0"
+             r"\;\Rightarrow\;\tan\beta^* = B/A,\qquad E''(\beta) < 0 \text{ (maximum)}")
+    tilts, kwh = np.asarray(opt["grid"]["tilt"], dtype=float), np.asarray(opt["grid"]["kwh"], dtype=float)
+    abc = opt["closed_form_year"]
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        beta = st.slider("Tilt β (°)", 0, 90, 45, key="o_beta")
+        d = optimize.derivatives(kwh, tilts)
+        slope, curv = float(np.interp(beta, tilts, d["d1"])), float(np.interp(beta, tilts, d["d2"]))
+        st.metric("E(β)", f"{float(np.interp(beta, tilts, kwh)):,.0f} kWh")
+        st.metric("E′(β)", f"{slope:+.2f} kWh/°")
+        st.metric("E″(β)", f"{curv:+.3f} kWh/°²")
+        st.metric("Closed form β* = atan(B/A)", f"{abc['beta_star']:.1f}°")
+    with c2:
+        show(plots.math_tilt(tilts, kwh, abc, beta))
+    move = "increase" if slope > 0.05 else "decrease" if slope < -0.05 else "keep"
+    st.success(f"E′({beta}°) = {slope:+.1f} kWh/°: {move} the tilt. E′ = 0 at {opt['best']['brent_tilt']:.1f}° "
+               "(Brent), and E″ < 0 there, so it is a maximum.")
+
+    st.markdown("**Two variables: tilt β and azimuth γ** (free-standing, with temperature, M4)")
+    st.latex(r"\nabla E = \left(\frac{\partial E}{\partial\beta},\,\frac{\partial E}{\partial\gamma}\right),\qquad "
+             r"\nabla E = 0,\quad D = E_{\beta\beta}E_{\gamma\gamma} - E_{\beta\gamma}^2 > 0,\quad E_{\beta\beta} < 0")
+    m = ori["mountings"][ori["headline"]]
+    best = m["best"]
+    grid = np.asarray(m["grid_kwh"], dtype=float)
+    t2, a2 = np.asarray(ori["tilts"], dtype=float), np.asarray(ori["azimuths"], dtype=float)
+    c3, c4 = st.columns([1, 2.6])
+    with c3:
+        bt = st.slider("Tilt β (°)", 0, 80, 50, step=2, key="o_bt")
+        az = st.slider("Azimuth γ (°)", 60, 300, 120, step=5, key="o_az")
+        part = orientation.grid_partials(grid, t2, a2)
+        i, j = int(np.argmin(np.abs(t2 - bt))), int(np.argmin(np.abs(a2 - az)))
+        st.metric("∂E/∂β", f"{float(part['dE_dbeta'][i, j]):+.2f} kWh/°")
+        st.metric("∂E/∂γ", f"{float(part['dE_dgamma'][i, j]):+.2f} kWh/°")
+        h = np.asarray(best["hessian_kwh_per_deg2"], dtype=float)
+        st.caption(f"At the maximum: Hessian diag ({h[0, 0]:.2f}, {h[1, 1]:.2f}) kWh/°², D = {best['det_D']:.2f} > 0.")
+    with c4:
+        show(plots.math_gradient(grid, t2, a2, (bt, az), (best["tilt"], best["azimuth"])))
+    st.success(f"The gradient points uphill, toward the maximum at {best['tilt']:.1f}° tilt, {best['azimuth']:.1f}° "
+               "(south). There ∇E = 0 and D > 0 with E_ββ < 0: a maximum.")
+
+
+@st.fragment
+def tab_regression() -> None:
+    header(6)
+    ds = daily_dataset()
+    train, _ = model.split(ds)
+    x, y = train["cloud_era5_day"].to_numpy(dtype=float), train["kwh"].to_numpy(dtype=float)
+    ls = model.simple_regression(x, y)
+    st.markdown("**Least squares** (daily kWh at 35° from ERA5 cloud cover; no radiation as input)")
+    st.latex(r"\mathrm{SSE}(a,b) = \sum_i (y_i - a - b x_i)^2,\qquad a = \bar y - b\bar x \;\Rightarrow\; "
+             r"\mathrm{SSE}(b) = S_{yy} - 2bS_{xy} + b^2S_{xx},\qquad b^* = \frac{S_{xy}}{S_{xx}}")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        b = st.slider("Slope b (kWh per % cloud)", -0.6, 0.2, 0.0, step=0.005, key="g_b")
+        mse, mse_min = float(model.sse_curve(x, y, b)) / x.size, float(model.sse_curve(x, y, ls["slope"])) / x.size
+        st.metric("Your MSE", f"{mse:.1f} kWh²", f"{mse - mse_min:+.1f} vs minimum", delta_color="inverse")
+        st.metric("Least squares b*", f"{ls['slope']:.4f}", f"a = {ls['intercept']:.2f} kWh", delta_color="off")
+        st.metric("R² (train)", f"{1 - mse_min / float(np.var(y)):.2f}")
+    with c2:
+        show(plots.math_regression(x, y, b))
+    st.success(f"Each 10 % more cloud → {10 * ls['slope']:+.1f} kWh per day. The minimum of the parabola is where "
+               "dSSE/db = 0; cloud cover alone explains about half the variance.")
+
+    st.markdown("**Probability: how often is a day bad?** (clearness ratio r = kWh / calibrated clear-sky kWh)")
+    st.latex(r"f(r) = \frac{r^{a-1}(1-r)^{b-1}}{B(a,b)},\qquad P(\text{bad}) = P(r < r_0) = \int_0^{r_0} f(r)\,dr")
+    c3, c4 = st.columns([1, 2.6])
+    with c3:
+        season = st.radio("Season", ["DJF", "MAM", "JJA", "SON"], horizontal=True, key="g_season",
+                          help="DJF = Dec–Feb, MAM = Mar–May, JJA = Jun–Aug, SON = Sep–Nov.")
+        r0 = st.slider("Bad-day threshold r₀", 0.10, 0.60, 0.30, step=0.05, key="g_r0")
+        r = ds.loc[ds["season"] == season, "r"].to_numpy(dtype=float)
+        fit = beta_fit_season(season)
+        p_emp = float((r < r0).mean())
+        p_fit = float(stats.beta.cdf(r0, fit["a"], fit["b"]))
+        st.metric("P(bad), days counted", f"{100 * p_emp:.1f} %")
+        st.metric("P(bad), beta CDF", f"{100 * p_fit:.1f} %", f"KS distance {fit['ks_d']:.3f}", delta_color="off")
+    with c4:
+        show(plots.math_beta(r, fit, r0))
+    st.success(f"In {season}, {100 * p_emp:.0f} % of days give less than {100 * r0:.0f} % of the clear-sky energy "
+               f"(about {p_emp * 30:.0f} days a month). The beta fit (MLE) says {100 * p_fit:.0f} %.")
+
+
+st.title("Math")
+st.write("Each tab: formula → slider → live plot → one-line interpretation. Numbers are computed by the package.")
+tabs = st.tabs([s[0] for s in SECTIONS])
+for tab, fn in zip(tabs, [tab_derivatives, tab_differences, tab_newton, tab_ftc, tab_rules, tab_optimization,
+                          tab_regression]):
+    with tab:
+        fn()

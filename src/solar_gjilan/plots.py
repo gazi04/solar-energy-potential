@@ -1321,3 +1321,320 @@ def app_bad_days(p_bad: np.ndarray, month: int) -> Figure:
     ax.set_title("Bad days by month")
     fig.tight_layout()
     return fig
+
+
+# --- app Math page (one figure per course topic; inputs come from the sliders) -------------------------
+
+
+def _day_label(n: int) -> str:
+    return (pd.Timestamp("2023-01-01") + pd.Timedelta(days=n - 1)).strftime("%-d %b")
+
+
+def math_elevation(n: int, t: float) -> Figure:
+    """Sun elevation α(t) over one day (course formula) with the tangent line at solar time ``t``."""
+    apply_style()
+    tt = np.linspace(0, 24, 481)
+    alpha = sun.elevation_formula(n, tt)
+    a_t, slope = float(sun.elevation_formula(n, t)), float(sun.elevation_rate(n, t))
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    ax.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax.plot(tt, alpha, color=SERIES[0], label="α(t)")
+    w = np.linspace(t - 2.5, t + 2.5, 2)
+    ax.plot(w, a_t + slope * (w - t), color=SERIES[1], linewidth=1.6, label=f"tangent, slope {slope:+.1f} °/h")
+    ax.plot([t], [a_t], "o", color=SERIES[1], markersize=8, markeredgecolor=SURFACE, zorder=5)
+    ax.set_xlim(0, 24)
+    ax.set_ylim(min(-30.0, float(alpha.min()) - 5), 90)
+    ax.set_xticks(range(0, 25, 3))
+    ax.set_xlabel("Solar time t (h)")
+    ax.set_ylabel("Sun elevation α (°)")
+    ax.set_title(f"{_day_label(n)}: elevation and its rate of change")
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    return fig
+
+
+def math_differences(n: int, t: float, dt_min: float) -> Figure:
+    """(a) forward and central secants vs the tangent at ``t``; (b) max error vs Δt on log-log axes."""
+    from solar_gjilan import derivatives
+
+    apply_style()
+    dt = dt_min / 60
+
+    def f(x: np.ndarray) -> np.ndarray:
+        return np.asarray(sun.elevation_formula(n, x), dtype=float)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 3.7))
+    half = max(2.2 * dt, 0.4)
+    tt = np.linspace(t - half, t + half, 200)
+    ft = float(f(np.array(t)))
+    exact = float(sun.elevation_rate(n, t))
+    ax1.plot(tt, f(tt), color=TEXT_2, linewidth=1.2, label="α(t)")
+    ax1.plot(tt, ft + exact * (tt - t), color=TEXT, linestyle=":", linewidth=1.3, label="tangent (exact)")
+    fwd_pts = np.array([t, t + dt])
+    cen_pts = np.array([t - dt, t + dt])
+    s_f = float((f(fwd_pts)[1] - f(fwd_pts)[0]) / dt)
+    s_c = float((f(cen_pts)[1] - f(cen_pts)[0]) / (2 * dt))
+    ax1.plot(tt, ft + s_f * (tt - t), color=SERIES[1], linewidth=1.4, label="forward secant")
+    ax1.plot(tt, float(f(cen_pts)[0]) + s_c * (tt - (t - dt)), color=SERIES[0], linewidth=1.4, label="central secant")
+    ax1.plot(fwd_pts, f(fwd_pts), "o", color=SERIES[1], markersize=6, markeredgecolor=SURFACE, zorder=5)
+    ax1.plot(cen_pts, f(cen_pts), "s", color=SERIES[0], markersize=6, markeredgecolor=SURFACE, zorder=5)
+    ax1.set_xlabel("Solar time t (h)")
+    ax1.set_ylabel("Sun elevation α (°)")
+    ax1.set_title(f"Secants with Δt = {dt_min:g} min")
+    ax1.legend(loc="best", fontsize=7.5)
+
+    steps = sorted({60.0, 30.0, 15.0, 5.0, 1.0, float(dt_min)}, reverse=True)
+    err = derivatives.step_error_study(n, steps)
+    order = derivatives.convergence_order(err)
+    ax2.loglog(err.index, err["forward"], "o-", color=SERIES[1], label=f"forward, slope {order['forward']:.2f}")
+    ax2.loglog(err.index, err["central"], "s-", color=SERIES[0], label=f"central, slope {order['central']:.2f}")
+    for col, mk in (("forward", "o"), ("central", "s")):
+        ax2.plot([dt_min], [float(err[col].iloc[steps.index(float(dt_min))])], mk, color=TEXT, markersize=9, markerfacecolor="none", zorder=5)
+    ax2.set_xlabel("Step Δt (min)")
+    ax2.set_ylabel("Max error of dα/dt (°/h)")
+    ax2.set_title("Error shrinks like Δt vs Δt²")
+    ax2.legend(loc="lower right")
+    fig.tight_layout()
+    return fig
+
+
+def math_newton(n: int, table: pd.DataFrame, alpha0: float = 0.0) -> Figure:
+    """f(t) = sin α(t) − sin α₀ with Newton's tangent steps from ``sun.newton_table`` (columns k, t_k)."""
+    from pvlib import solarposition
+
+    apply_style()
+    delta = float(np.asarray(solarposition.declination_spencer71(n)))
+    path = table["t_k"].to_numpy(dtype=float)
+    lo = max(min(0.0, float(path.min()) - 1), -36.0)
+    hi = min(max(12.0, float(path.max()) + 1), 36.0)
+    tt = np.linspace(lo, hi, 800)
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    ax.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax.plot(tt, sun.horizon_f(tt, delta, alpha0), color=SERIES[0], label="f(t) = sin α − sin α₀")
+    last_label = np.inf
+    for k in range(len(path) - 1):
+        t0, t1 = path[k], path[k + 1]
+        if not (lo <= t0 <= hi and lo <= t1 <= hi):
+            continue
+        f0 = float(sun.horizon_f(t0, delta, alpha0))
+        ax.plot([t0, t1], [f0, 0.0], color=SERIES[1], linewidth=1.2, label="tangent steps" if k == 0 else None)
+        ax.plot([t1, t1], [0.0, float(sun.horizon_f(t1, delta, alpha0))], color=TEXT_2, linestyle=":", linewidth=1)
+        ax.plot([t0], [f0], "o", color=SERIES[1], markersize=6, markeredgecolor=SURFACE, zorder=5)
+        if abs(t0 - last_label) > 0.04 * (hi - lo):  # skip labels that would pile up near the root
+            ax.annotate(f"t{k}", (t0, f0), xytext=(4, 5), textcoords="offset points", fontsize=7.5, color=TEXT)
+            last_label = t0
+    ax.plot([path[-1]], [0], "o", color=TEXT, markersize=7, markeredgecolor=SURFACE, zorder=6, label="root")
+    ax.set_xlim(lo, hi)
+    ax.set_xlabel("Solar time t (h)")
+    ax.set_ylabel("f(t)")
+    ax.set_title(f"{_day_label(n)}: Newton's method for sunrise")
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    return fig
+
+
+def math_ftc(n: int) -> Figure:
+    """Extraterrestrial irradiance g0(t) = I0 sin α(t) with the area between sunrise and sunset shaded."""
+    from solar_gjilan import energy
+
+    apply_style()
+    sr = float(sun.sunrise_exact(n))
+    tt = np.linspace(0, 24, 481)
+    g = energy.g0_curve(n, tt)
+    day = (tt >= sr) & (tt <= 24 - sr)
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    ax.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax.fill_between(tt, g, 0, where=day, color=SERIES[0], alpha=0.18, linewidth=0, label="area = H0")
+    ax.plot(tt, g, color=SERIES[0], label="g0(t) = I0 sin α(t)")
+    for x in (sr, 24 - sr):
+        ax.axvline(x, color=TEXT_2, linestyle=":", linewidth=1)
+    ax.set_xlim(0, 24)
+    ax.set_ylim(-600, 1450)
+    ax.set_xticks(range(0, 25, 3))
+    ax.set_xlabel("Solar time t (h)")
+    ax.set_ylabel("Irradiance above the atmosphere (W/m²)")
+    ax.set_title(f"{_day_label(n)}: H0 = {energy.h0_exact(n) / 1000:.2f} kWh/m² (area from sunrise to sunset)")
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    return fig
+
+
+def math_rules(n: int, intervals: int, half_day: bool = False) -> Figure:
+    """(a) trapezoids and Simpson parabolas for ``intervals`` steps; (b) errors of the three rules vs step."""
+    from solar_gjilan import energy
+
+    apply_style()
+    sr = float(sun.sunrise_exact(n))
+    a, b = sr, (12.0 if half_day else 24.0 - sr)
+    exact = energy.h0_exact(n) / (2 if half_day else 1)
+
+    def f(t: np.ndarray) -> np.ndarray:
+        return np.asarray(energy.g0_curve(n, t), dtype=float)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 3.7))
+    tt = np.linspace(a, b, 400)
+    x = np.linspace(a, b, intervals + 1)
+    y = f(x)
+    ax1.fill_between(x, y, 0, color=SERIES[0], alpha=0.15, linewidth=0, label="trapezoids")
+    ax1.plot(x, y, color=SERIES[0], linewidth=1.0)
+    ax1.vlines(x, 0, y, color=SERIES[0], linewidth=0.6)
+    for i in range(0, intervals, 2):  # one parabola through each pair of intervals
+        xs, ys = x[i:i + 3], y[i:i + 3]
+        xx = np.linspace(xs[0], xs[-1], 40)
+        ax1.plot(xx, np.polyval(np.polyfit(xs, ys, 2), xx), color=SERIES[1], linewidth=1.4,
+                 label="Simpson parabolas" if i == 0 else None)
+    ax1.plot(tt, f(tt), color=TEXT, linestyle=":", linewidth=1.1, label="g0(t)")
+    ax1.plot(x, y, "o", color=SERIES[0], markersize=4, markeredgecolor=SURFACE, zorder=5)
+    ax1.set_ylim(0, 1.45 * float(np.max(y)) if np.max(y) > 0 else 1)
+    ax1.set_xlabel("Solar time t (h)")
+    ax1.set_ylabel("g0 (W/m²)")
+    ax1.set_title(f"n = {intervals} intervals, step {60 * (b - a) / intervals:.0f} min")
+    ax1.legend(loc="upper left", fontsize=7.5)
+
+    n_list = sorted({4, 8, 16, 32, 64, 128, 256, intervals})
+    err = energy.rule_errors(f, a, b, exact, n_list)
+    floor = 1e-10 * exact
+    order = energy.orders(err, floor=floor)
+    styles = {"riemann": (TEXT_2, "^", "Riemann (left)"), "trapezoid": (SERIES[0], "o", "trapezoid"),
+              "simpson": (SERIES[1], "s", "Simpson")}
+    step = 60 * (b - a) / intervals
+    for col, (c, mk, lab) in styles.items():
+        e = err[col].clip(lower=floor)
+        ax2.loglog(err.index, e, marker=mk, color=c, markersize=5, label=f"{lab}, slope {order[col]:.1f}")
+        ax2.plot([step], [max(float(err[col].iloc[n_list.index(intervals)]), floor)], mk, color=TEXT, markersize=9,
+                 markerfacecolor="none", zorder=5)
+    ax2.set_xlabel("Step h (min)")
+    ax2.set_ylabel("|error| (Wh/m²)")
+    ax2.set_title("Sunrise → noon" if half_day else "Sunrise → sunset (ends are 0)")
+    ax2.legend(loc="lower right", fontsize=7.5)
+    fig.tight_layout()
+    return fig
+
+
+def math_tilt(tilts: np.ndarray, kwh: np.ndarray, abc: dict[str, float], beta: float) -> Figure:
+    """(a) E(β) with the closed form and the tangent at ``beta``; (b) E′(β) crossing zero at the optimum."""
+    from solar_gjilan import optimize
+
+    apply_style()
+    d1 = optimize.derivatives(kwh, tilts)["d1"]
+    e_b, s_b = float(np.interp(beta, tilts, kwh)), float(np.interp(beta, tilts, d1))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 3.7))
+    ax1.plot(tilts, kwh, color=SERIES[0], label="E(β), hourly data")
+    ax1.plot(tilts, optimize.closed_form_curve(abc, tilts), color=TEXT_2, linestyle="--", linewidth=1.2,
+             label="A cos β + B sin β + C")
+    w = np.array([beta - 15, beta + 15])
+    ax1.plot(w, e_b + s_b * (w - beta), color=SERIES[1], linewidth=1.6, label=f"tangent, slope {s_b:+.1f} kWh/°")
+    ax1.plot([beta], [e_b], "o", color=SERIES[1], markersize=8, markeredgecolor=SURFACE, zorder=5)
+    ax1.set_xlim(0, 90)
+    ax1.set_xlabel("Tilt β (°)")
+    ax1.set_ylabel("Yearly energy (kWh)")
+    ax1.set_title("E(β): 5 kWp facing south, 25 °C (M3)")
+    ax1.legend(loc="lower left", fontsize=7.5)
+    ax2.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax2.plot(tilts, d1, color=SERIES[0], label="E′(β)")
+    ax2.plot([beta], [s_b], "o", color=SERIES[1], markersize=8, markeredgecolor=SURFACE, zorder=5)
+    ax2.set_xlim(0, 90)
+    ax2.set_xlabel("Tilt β (°)")
+    ax2.set_ylabel("E′(β) (kWh per °)")
+    ax2.set_title("Derivative: zero at the maximum, decreasing (E″ < 0)")
+    fig.tight_layout()
+    return fig
+
+
+def math_gradient(grid: np.ndarray, tilts: np.ndarray, azimuths: np.ndarray, point: tuple[float, float],
+                  best: tuple[float, float]) -> Figure:
+    """E(β, γ) contours with gradient directions (unit arrows) and the gradient at ``point`` = (tilt, azimuth)."""
+    from solar_gjilan import orientation
+
+    apply_style()
+    part = orientation.grid_partials(grid, tilts, azimuths)
+    db, dg = part["dE_dbeta"], part["dE_dgamma"]
+    pct = 100 * (grid / np.nanmax(grid) - 1)
+    keep_t, keep_a = tilts <= 80, (azimuths >= 60) & (azimuths <= 300)
+    fig, ax = plt.subplots(figsize=(7.2, 4.0))
+    gg, tt = np.meshgrid(azimuths[keep_a], tilts[keep_t])
+    sub = np.ix_(keep_t, keep_a)
+    cf = ax.contourf(gg, tt, np.clip(pct[sub], -40, 0), levels=np.arange(-40, 0.1, 4), cmap=SEQ_CMAP)
+    ax.contour(gg, tt, pct[sub], levels=[-10, -5, -1], colors=[SURFACE], linewidths=0.8)
+    cb = fig.colorbar(cf, ax=ax)
+    cb.set_label("% vs best", color=TEXT_2)
+    si, sj = slice(None, None, 4), slice(None, None, 3)  # arrows every 8° tilt, 15° azimuth
+    u, v = dg[sub][si, sj], db[sub][si, sj]
+    norm = np.hypot(u, v)
+    norm[norm == 0] = 1
+    ax.quiver(gg[si, sj], tt[si, sj], u / norm, v / norm, color=SURFACE, alpha=0.8, angles="xy", width=0.003)
+    i = int(np.argmin(np.abs(tilts - point[0])))
+    j = int(np.argmin(np.abs(azimuths - point[1])))
+    gu, gv = float(dg[i, j]), float(db[i, j])
+    gn = float(np.hypot(gu, gv)) or 1.0
+    ax.quiver([point[1]], [point[0]], [gu / gn], [gv / gn], color=SERIES[1], angles="xy", scale=12, width=0.008,
+              zorder=6)
+    ax.plot([point[1]], [point[0]], "o", color=SERIES[1], markersize=8, markeredgecolor=SURFACE, zorder=7,
+            label="your point, ∇E direction")
+    ax.plot([best[1]], [best[0]], "o", color=SURFACE, markersize=8, markeredgecolor=TEXT, zorder=7, label="maximum")
+    ax.set_xticks([90, 135, 180, 225, 270], ["E 90", "SE 135", "S 180", "SW 225", "W 270"])
+    ax.set_xlabel("Azimuth γ (°)")
+    ax.set_ylabel("Tilt β (°)")
+    ax.set_title("E(β, γ) and its gradient (arrows: direction of steepest increase)")
+    ax.grid(False)
+    ax.legend(loc="upper right", fontsize=7.5)
+    fig.tight_layout()
+    return fig
+
+
+def math_regression(x: np.ndarray, y: np.ndarray, slope: float) -> Figure:
+    """(a) daily kWh vs cloud cover with the line for ``slope`` and the least-squares line; (b) MSE(b) parabola."""
+    from solar_gjilan import model
+
+    apply_style()
+    ls = model.simple_regression(x, y)
+    a = float(y.mean() - slope * x.mean())
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 3.7))
+    ax1.scatter(x, y, s=4, color=BLUE_RAMP[2], alpha=0.35, linewidths=0, label="days 2005–2022")
+    xx = np.array([0.0, 100.0])
+    ax1.plot(xx, ls["intercept"] + ls["slope"] * xx, color=TEXT, linestyle="--", linewidth=1.2,
+             label=f"least squares b* = {ls['slope']:.3f}")
+    ax1.plot(xx, a + slope * xx, color=SERIES[1], linewidth=1.8, label=f"your line b = {slope:.3f}")
+    ax1.set_xlim(0, 100)
+    ax1.set_xlabel("Cloud cover, daylight mean (%)")
+    ax1.set_ylabel("Daily energy (kWh)")
+    ax1.set_title("y = a + b·x with a = ȳ − b·x̄")
+    ax1.legend(loc="upper right", fontsize=7.5)
+    bb = np.linspace(-0.6, 0.2, 200)
+    mse = model.sse_curve(x, y, bb) / x.size
+    ax2.plot(bb, mse, color=SERIES[0], label="MSE(b) = SSE(b)/n")
+    ax2.plot([ls["slope"]], [float(model.sse_curve(x, y, ls["slope"])) / x.size], "o", color=SURFACE,
+             markeredgecolor=TEXT, markersize=8, zorder=5, label="minimum (dSSE/db = 0)")
+    ax2.plot([slope], [float(model.sse_curve(x, y, slope)) / x.size], "o", color=SERIES[1], markersize=8,
+             markeredgecolor=SURFACE, zorder=6, label="your b")
+    ax2.set_xlabel("Slope b (kWh per % cloud)")
+    ax2.set_ylabel("Mean squared error (kWh²)")
+    ax2.set_title("Least squares = bottom of a parabola")
+    ax2.legend(loc="upper center", fontsize=7.5)
+    fig.tight_layout()
+    return fig
+
+
+def math_beta(r: np.ndarray, fit: dict[str, float], threshold: float) -> Figure:
+    """Histogram of the clearness ratio r with the fitted beta density; days below ``threshold`` shaded."""
+    from scipy import stats
+
+    apply_style()
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    bins = np.linspace(0, 1.2, 49).tolist()
+    ax.hist(np.clip(r, 0, 1.2), bins=bins, density=True, color=BLUE_RAMP[1], edgecolor=SURFACE, linewidth=1,
+            label="days (histogram)")
+    xx = np.linspace(0.001, 0.999, 300)
+    pdf = stats.beta.pdf(xx, fit["a"], fit["b"])
+    ax.plot(xx, pdf, color=SERIES[0], label=f"beta fit a = {fit['a']:.2f}, b = {fit['b']:.2f}")
+    left = xx <= threshold
+    ax.fill_between(xx[left], pdf[left], 0, color=SERIES[1], alpha=0.3, linewidth=0, label="bad days (area = P)")
+    ax.axvline(threshold, color=SERIES[1], linewidth=1.4)
+    ax.set_xlim(0, 1.2)
+    ax.set_ylim(0, max(4.0, float(np.nanmax(pdf[10:-10])) * 1.15))
+    ax.set_xlabel("Clearness ratio r = daily kWh / clear-sky kWh")
+    ax.set_ylabel("Density")
+    ax.set_title("How cloudy are the days?")
+    ax.legend(loc="upper left", fontsize=7.5)
+    fig.tight_layout()
+    return fig

@@ -78,3 +78,16 @@ def test_forest_runs(synthetic_ds):
     rf = model.fit_rf(train, test)
     assert rf["train"]["r2"] >= rf["test"]["r2"] - 0.05
     assert rf["importance"].sum() == pytest.approx(1)
+
+
+def test_sse_curve_is_parabola_with_minimum_at_least_squares_slope():
+    rng = np.random.default_rng(3)
+    x = rng.uniform(0, 100, 400)
+    y = 30 - 0.2 * x + rng.normal(0, 3, 400)
+    b_star = model.simple_regression(x, y)["slope"]
+    slopes = np.linspace(b_star - 0.1, b_star + 0.1, 201)
+    sse = model.sse_curve(x, y, slopes)
+    assert slopes[np.argmin(sse)] == pytest.approx(b_star, abs=1e-3)
+    for b in (b_star, b_star + 0.05):  # direct sum with a = ȳ − b x̄
+        a = y.mean() - b * x.mean()
+        assert float(model.sse_curve(x, y, b)) == pytest.approx(float(np.sum((y - a - b * x) ** 2)), rel=1e-10)

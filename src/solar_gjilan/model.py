@@ -119,6 +119,18 @@ def simple_regression(x: Any, y: Any) -> dict[str, float]:
     return {"intercept": float(y.mean() - b * x.mean()), "slope": b}
 
 
+def sse_curve(x: Any, y: Any, slopes: Any) -> np.ndarray:
+    """Sum of squared errors SSE(b) = Σ (yᵢ − a − b xᵢ)² for each slope b, with the best intercept a = ȳ − b·x̄.
+
+    With that a, SSE(b) = Σ ((yᵢ − ȳ) − b (xᵢ − x̄))² = Syy − 2b·Sxy + b²·Sxx: a parabola in b (Sxx > 0,
+    opens upward). dSSE/db = −2Sxy + 2b·Sxx = 0 gives the least-squares slope b* = Sxy / Sxx = cov / var.
+    """
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    dx, dy = x - x.mean(), y - y.mean()
+    b = np.asarray(slopes, dtype=float)
+    return (dy @ dy) - 2 * b * (dx @ dy) + b**2 * (dx @ dx)
+
+
 def least_squares_check(x: Any, y: Any, model: LinearRegression) -> dict[str, float]:
     """sklearn vs ``np.linalg.lstsq`` vs normal equations XᵀXβ = Xᵀy (with a column of ones)."""
     xa = np.column_stack([np.ones(len(x)), np.asarray(x, dtype=float)])

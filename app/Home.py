@@ -1,4 +1,4 @@
-"""Entry point of the app (Results page): `uv run streamlit run app/Home.py` (from the project root)."""
+"""Entry point of the two-page app: `uv run streamlit run app/Home.py` (from the project root)."""
 
 import streamlit as st
 
@@ -14,5 +14,6 @@ with st.sidebar:
 
 pages = [
     st.Page("views/results.py", title="Results", icon=":material/bar_chart:", default=True),
+    st.Page("views/math.py", title="Math", icon=":material/functions:"),
 ]
 st.navigation(pages).run()

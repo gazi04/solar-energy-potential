@@ -53,3 +53,29 @@ def test_results_widgets() -> None:
     assert _metrics(at)["Simple payback"] == simple  # size cancels in cost / savings
     at.select_slider[0].set_value("Jul").run()
     assert _metrics(at)["Chance of a bad day"] == "2 %"
+
+
+def test_math_page() -> None:
+    at = _run().switch_page("views/math.py").run()
+    assert not at.exception
+    assert len(at.tabs) == 7
+    assert len(at.subheader) == 7
+    m = _metrics(at)
+    assert m["Newton root"] == "4.4408 h"  # 21 June, geometric sunrise (sanity value 4.44 h)
+    assert m["Elevation α"] == "48.4°"
+    assert not at.warning
+
+
+def test_math_page_widgets() -> None:
+    at = _run().switch_page("views/math.py").run()
+    at.slider(key="n_t0").set_value(11.5).run()
+    assert not at.exception
+    assert at.warning  # converges to a root of the periodic function, not today's sunrise
+    at.slider(key="d_t").set_value(12.0).run()
+    assert _metrics(at)["dα/dt (chain rule)"] in ("+0.00 °/h", "-0.00 °/h")
+    at.slider(key="r_n").set_value(16).run()
+    at.radio(key="r_part").set_value("sunrise → noon").run()
+    at.slider(key="o_beta").set_value(30).run()
+    at.slider(key="g_b").set_value(-0.2).run()
+    at.radio(key="g_season").set_value("JJA").run()
+    assert not at.exception
