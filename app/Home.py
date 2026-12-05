@@ -1,0 +1,18 @@
+"""Entry point of the app (Results page): `uv run streamlit run app/Home.py` (from the project root)."""
+
+import streamlit as st
+
+from solar_gjilan import config as cfg
+
+st.set_page_config(page_title="Solar Gjilan", page_icon=":material/solar_power:", layout="wide")
+
+with st.sidebar:
+    st.caption(
+        f"Gjilan, Kosovo ({cfg.LAT}° N, {cfg.LON}° E) · PVGIS-SARAH3 hourly data "
+        f"{cfg.START_YEAR}–{cfg.END_YEAR} · {cfg.PEAK_KWP:g} kWp system, {cfg.LOSS_PCT:g} % losses"
+    )
+
+pages = [
+    st.Page("views/results.py", title="Results", icon=":material/bar_chart:", default=True),
+]
+st.navigation(pages).run()

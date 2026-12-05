@@ -124,3 +124,20 @@ def test_differentials_and_grid():
     np.testing.assert_allclose(g["simple"][:, 0], [4000 / 300, 4000 / 600])
     assert g["discounted"][1, 0] == pytest.approx(pay.payback_closed(4000.0, 600.0, cfg.DEGRADATION, 0.0,
                                                                      cfg.DISCOUNT_RATE))
+
+
+# --- app helper ------------------------------------------------------------------------------------
+
+
+def test_economics_for_scales_with_size(cleaned_fixture):
+    hourly, daily = cleaned_fixture
+    inp, money = pay.value_inputs(hourly, daily)
+    base = pay.economics_for(inp, money, 30.0, 180.0)
+    assert base.kwh == pytest.approx(float(pay.yearly(inp, 30.0, 180.0)[0]), rel=1e-12)
+    assert base.savings == pytest.approx(float(pay.yearly(money, 30.0, 180.0)[0]), rel=1e-12)
+    for kwp in (2.5, 7.0):
+        ec = pay.economics_for(inp, money, 30.0, 180.0, kwp=kwp, cost_per_kwp=700.0)
+        assert ec.kwh == pytest.approx(base.kwh * kwp / cfg.PEAK_KWP, rel=1e-12)
+        assert ec.savings == pytest.approx(base.savings * kwp / cfg.PEAK_KWP, rel=1e-12)
+        assert pay.simple_payback(ec.cost, ec.savings) == pytest.approx(
+            pay.simple_payback(700.0 * cfg.PEAK_KWP, base.savings), rel=1e-12)

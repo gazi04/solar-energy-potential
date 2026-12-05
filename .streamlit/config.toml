@@ -1,0 +1,14 @@
+# Streamlit settings for the app in app/ (read from the working directory: run from the project root).
+
+[browser]
+gatherUsageStats = false  # offline project, no telemetry
+
+[server]
+address = "localhost"  # local only: not reachable from the network, no external-IP lookup
+
+[theme]
+base = "light"
+primaryColor = "#2a78d6"  # plots.SERIES[0]
+backgroundColor = "#fcfcfb"  # plots.SURFACE
+secondaryBackgroundColor = "#f1f0ec"
+textColor = "#0b0b0b"  # plots.TEXT

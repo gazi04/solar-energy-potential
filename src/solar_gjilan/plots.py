@@ -1227,3 +1227,97 @@ def payback(summary: dict) -> Figure:
     ax3.legend(loc="upper center", fontsize=7.5)
     fig.tight_layout()
     return fig
+
+
+# --- app (Streamlit Results page; small figures, one message each) --------------------------------------
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def app_orientation_map(grid: np.ndarray, tilts: np.ndarray, azimuths: np.ndarray,
+                        you: tuple[float, float], best: tuple[float, float]) -> Figure:
+    """Yearly kWh over tilt × azimuth (polar, N up, clockwise) with the chosen and the best orientation.
+
+    ``grid`` is ``orientation_summary.json`` ``grid_kwh`` (tilts × azimuths); points are (tilt, azimuth).
+    """
+    apply_style()
+    pct = 100 * (grid / np.nanmax(grid) - 1)
+    az_c = np.append(azimuths, 360.0)
+    pct_c = np.concatenate([pct, pct[:, :1]], axis=1)
+    th, rr = np.meshgrid(np.deg2rad(az_c), tilts)
+    fig = plt.figure(figsize=(4.6, 4.4))
+    ax = cast(PolarAxes, fig.add_subplot(projection="polar"))
+    cf = ax.contourf(th, rr, np.clip(pct_c, -60, 0), levels=np.arange(-60, 0.1, 5), cmap=SEQ_CMAP)
+    ax.contour(th, rr, pct_c, levels=[-10, -5, -1], colors=[SURFACE], linewidths=0.8)
+    ax.plot([np.deg2rad(best[1])], [best[0]], "o", color=SURFACE, markersize=8, markeredgecolor=TEXT, label="best")
+    ax.plot([np.deg2rad(you[1])], [you[0]], "o", color=SERIES[1], markersize=9, markeredgecolor=SURFACE,
+            markeredgewidth=2, label="your panels")
+    ax.set_theta_zero_location("N")
+    ax.set_theta_direction(-1)
+    ax.set_thetagrids([0, 45, 90, 135, 180, 225, 270, 315], ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])
+    ax.set_rlim(0, 90)
+    ax.set_rticks([30, 60, 90])
+    ax.set_yticklabels([])
+    cb = fig.colorbar(cf, ax=ax, shrink=0.7, pad=0.1)
+    cb.set_label("% vs best · center flat, edge vertical", color=TEXT_2)
+    ax.set_title("Yearly energy by direction and tilt", pad=14)
+    fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    return fig
+
+
+def app_monthly(kwh: np.ndarray, flat: np.ndarray, month: int | None = None) -> Figure:
+    """Mean kWh per month for the chosen panels (bars) and for flat panels (line); ``month`` (1–12) is outlined."""
+    apply_style()
+    fig, ax = plt.subplots(figsize=(5.6, 3.4))
+    x = np.arange(1, 13)
+    colors = [SERIES[0] if month in (None, m) else BLUE_RAMP[1] for m in x]
+    ax.bar(x, kwh, width=0.72, color=colors, edgecolor=SURFACE, linewidth=2, label="your panels")
+    ax.plot(x, flat, color=TEXT_2, linestyle="--", marker="o", markersize=4, markeredgecolor=SURFACE,
+            linewidth=1.2, label="flat panels")
+    if month is not None:
+        ax.text(month, kwh[month - 1], f"{kwh[month - 1]:.0f}", ha="center", va="bottom", fontsize=8, color=TEXT)
+    ax.set_xticks(x, MONTHS)
+    ax.grid(axis="x", visible=False)
+    ax.set_ylabel("kWh per month (5 kWp)")
+    ax.set_title("Energy per month")
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    return fig
+
+
+def app_cash_flow(cumulative: np.ndarray, payback_year: float | None) -> Figure:
+    """Cumulative discounted cash flow per year (year 0 = −cost) with the payback year marked."""
+    apply_style()
+    fig, ax = plt.subplots(figsize=(5.6, 3.4))
+    years = np.arange(cumulative.size)
+    ax.axhline(0, color=TEXT, linewidth=0.8)
+    ax.fill_between(years, cumulative, 0, where=cumulative < 0, color=SERIES[1], alpha=0.12, interpolate=True, linewidth=0)
+    ax.fill_between(years, cumulative, 0, where=cumulative >= 0, color=SERIES[0], alpha=0.12, interpolate=True, linewidth=0)
+    ax.plot(years, cumulative, color=SERIES[0])
+    if payback_year is not None and np.isfinite(payback_year):
+        ax.plot([payback_year], [0], "o", color=SERIES[1], markersize=8, markeredgecolor=SURFACE, zorder=5)
+        ax.annotate(f"paid back after {payback_year:.1f} yr", (payback_year, 0), xytext=(8, -16),
+                    textcoords="offset points", fontsize=8, color=TEXT)
+    ax.set_xlim(0, years[-1])
+    ax.set_xlabel("Year")
+    ax.set_ylabel("Cumulative discounted cash flow (€)")
+    ax.set_title("Money over the lifetime")
+    fig.tight_layout()
+    return fig
+
+
+def app_bad_days(p_bad: np.ndarray, month: int) -> Figure:
+    """Chance of a bad day for each month (12 values, 0–1), chosen ``month`` (1–12) highlighted and labelled."""
+    apply_style()
+    fig, ax = plt.subplots(figsize=(5.6, 3.4))
+    x = np.arange(1, 13)
+    ax.bar(x, 100 * p_bad, width=0.72, color=[SERIES[0] if m == month else BLUE_RAMP[1] for m in x],
+           edgecolor=SURFACE, linewidth=2)
+    ax.text(month, 100 * p_bad[month - 1], f"{100 * p_bad[month - 1]:.0f} %", ha="center", va="bottom",
+            fontsize=8, color=TEXT)
+    ax.set_xticks(x, MONTHS)
+    ax.grid(axis="x", visible=False)
+    ax.set_ylabel("Chance of a bad day (%)")
+    ax.set_title("Bad days by month")
+    fig.tight_layout()
+    return fig

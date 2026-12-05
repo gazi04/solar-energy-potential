@@ -120,6 +120,21 @@ class Economics:
         return self.savings / self.kwh
 
 
+def economics_for(inp: dict[str, np.ndarray], money: dict[str, np.ndarray], tilt: float, azimuth: float,
+                  mounting: str | None = MOUNTING, kwp: float = cfg.PEAK_KWP, **econ: Any) -> Economics:
+    """``Economics`` for one orientation and system size (used by the app).
+
+    The sweep is computed for ``cfg.PEAK_KWP``. Power is linear in P_peak (``pv_power``, no inverter
+    clipping), so kWh, the saving S and the cost C all scale with kWp: E(k) = E₅·k/5, S(k) = S₅·k/5,
+    C(k) = c·k. The size cancels in T = C/S, so the simple payback does not depend on the size.
+    Extra keyword arguments go to ``Economics`` (cost_per_kwp, discount, escalation, …).
+    """
+    scale = kwp / cfg.PEAK_KWP
+    kwh = float(yearly(inp, tilt, azimuth, mounting)[0]) * scale
+    eur = float(yearly(money, tilt, azimuth, mounting)[0]) * scale
+    return Economics(kwh=kwh, savings=eur, kwp=kwp, **econ)
+
+
 def simple_payback(cost: float, savings: float) -> float:
     """T = C / S [years]."""
     return cost / savings
