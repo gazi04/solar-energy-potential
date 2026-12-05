@@ -58,8 +58,8 @@ def test_results_widgets() -> None:
 def test_math_page() -> None:
     at = _run().switch_page("views/math.py").run()
     assert not at.exception
-    assert len(at.tabs) == 7
-    assert len(at.subheader) == 7
+    assert len(at.tabs) == 8
+    assert len(at.subheader) == 8
     m = _metrics(at)
     assert m["Newton root"] == "4.4408 h"  # 21 June, geometric sunrise (sanity value 4.44 h)
     assert m["Elevation α"] == "48.4°"
@@ -78,4 +78,6 @@ def test_math_page_widgets() -> None:
     at.slider(key="o_beta").set_value(30).run()
     at.slider(key="g_b").set_value(-0.2).run()
     at.radio(key="g_season").set_value("JJA").run()
+    at.radio(key="t_order").set_value(4).run()
+    at.slider(key="t_half").set_value(5.0).run()
     assert not at.exception

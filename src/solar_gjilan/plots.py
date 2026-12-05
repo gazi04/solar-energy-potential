@@ -1638,3 +1638,100 @@ def math_beta(r: np.ndarray, fit: dict[str, float], threshold: float) -> Figure:
     ax.legend(loc="upper left", fontsize=7.5)
     fig.tight_layout()
     return fig
+
+
+# --- M4 step 5: Taylor approximation near noon -----------------------------------------------------
+
+
+def taylor_noon(summary: dict) -> Figure:
+    """Figure 22: clear-sky power vs its Taylor parabola at noon, error vs distance from noon, and the
+    parabola's energy as a share of the day's energy over the year.
+
+    ``summary`` is ``taylor.build_summary()`` (or the loaded ``taylor_summary.json``).
+    """
+    from solar_gjilan import taylor as ty
+
+    apply_style()
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.5, 4.4))
+    days = summary["days"]
+    colors = dict(zip(days, [SERIES[2], SERIES[0], SERIES[1]]))  # March, June, December
+
+    # (a) 21 June: power and its order-2 Taylor polynomial, validity windows shaded
+    june = days["21 June"]
+    s, p = ty.clear_day(june["date"])
+    d = {k: june[k] for k in ("p0", "p1", "p2", "p3", "p4")}
+    for tol, alpha in (("5pct", 0.08), ("1pct", 0.16)):
+        w = june["window_h"][f"order2_{tol}"]
+        ax1.axvspan(-w, w, color=SERIES[0], alpha=alpha, linewidth=0)
+        ax1.text(w - 0.1, 4.6 if tol == "1pct" else 4.85, f"±{w:.1f} h: error < {tol[0]} %", fontsize=7.5,
+                 color=TEXT_2, ha="right")
+    ax1.plot(s, p / 1000, color=SERIES[0], label="clear-sky power")
+    q = ty.taylor_poly(s, d, 2)
+    ok = q > -500
+    ax1.plot(s[ok], q[ok] / 1000, color=SERIES[1], linestyle="--", linewidth=1.6,
+             label=f"P₀ + ½P″s², P″ = {june['p2']:.0f} W/h²")
+    ax1.set_xlim(-8.5, 8.5)
+    ax1.set_ylim(0, 5.1)
+    ax1.set_xlabel("Hours from solar noon s")
+    ax1.set_ylabel("Power, 5 kWp at 35° (kW)")
+    ax1.set_title("21 June: a parabola near noon")
+    ax1.legend(loc="lower center", fontsize=7.5)
+
+    # (b) relative error |Taylor − P| / P₀ vs hours from noon
+    for name, day in days.items():
+        s, p = ty.clear_day(day["date"])
+        dd = {k: day[k] for k in ("p0", "p1", "p2", "p3", "p4")}
+        right = (s >= 0) & (p > 0)
+        for order, ls in ((2, "-"), (4, ":")):
+            err = np.abs(ty.taylor_poly(s, dd, order) - p)[right] / day["p0"]
+            ax2.semilogy(s[right], np.clip(err, 1e-6, None), color=colors[name], linestyle=ls, linewidth=1.4,
+                         label=f"{name}, order {order}")
+    ax2.axhline(0.01, color=TEXT_2, linewidth=0.8)
+    ax2.text(0.1, 0.0115, "1 %", fontsize=7.5, color=TEXT_2)
+    ax2.set_xlim(0, 7.5)
+    ax2.set_ylim(1e-5, 1)
+    ax2.set_xlabel("Hours from solar noon s")
+    ax2.set_ylabel("|Taylor − P| / P₀")
+    ax2.set_title("Error vs distance from noon")
+    ax2.legend(loc="lower right", fontsize=6.8, ncol=2)
+
+    # (c) parabola area / true area over the year
+    yr = summary["year"]
+    ratio = np.asarray(list(yr["ratio"].values()), dtype=float)
+    doy = np.asarray([int(k) for k in yr["ratio"]], dtype=int)
+    ax3.plot(doy, 100 * ratio, color=SERIES[0])
+    for name, day in days.items():
+        n = int(pd.Timestamp(day["date"]).day_of_year)
+        ax3.plot([n], [100 * day["parabola_ratio"]], "o", color=colors[name], markersize=7, markeredgecolor=SURFACE,
+                 zorder=5, label=f"{name}: {100 * day['parabola_ratio']:.1f} %")
+    ax3.set_xlim(1, 365)
+    ax3.set_ylim(85, 101)
+    ax3.set_xlabel("Day of year 2023")
+    ax3.set_ylabel("Parabola kWh / true kWh (%)")
+    ax3.set_title("Parabola area (4/3)·P₀·s₀ vs day")
+    ax3.legend(loc="lower left", fontsize=7.5)
+    fig.tight_layout()
+    return fig
+
+
+def math_taylor(date: str, order: int, half_width: float) -> Figure:
+    """Clear-sky power of ``date`` with its Taylor polynomial at solar noon; ±``half_width`` h shaded."""
+    from solar_gjilan import taylor as ty
+
+    apply_style()
+    s, p = ty.clear_day(date)
+    d = ty.noon_derivatives(s, p)
+    q = ty.taylor_poly(s, d, order)
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    ax.axvspan(-half_width, half_width, color=SERIES[0], alpha=0.1, linewidth=0)
+    ax.plot(s, p / 1000, color=SERIES[0], label="clear-sky power")
+    ok = q > -500
+    ax.plot(s[ok], q[ok] / 1000, color=SERIES[1], linestyle="--", linewidth=1.6, label=f"Taylor, order {order}")
+    ax.set_xlim(-9, 9)
+    ax.set_ylim(0, 5.2)
+    ax.set_xlabel("Hours from solar noon s")
+    ax.set_ylabel("Power, 5 kWp at 35° (kW)")
+    ax.set_title("Power near noon and its Taylor polynomial")
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+    return fig

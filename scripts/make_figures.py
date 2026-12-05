@@ -13,6 +13,7 @@ from solar_gjilan import orientation as ori  # noqa: E402
 from solar_gjilan import payback as pay  # noqa: E402
 from solar_gjilan import temperature as temp  # noqa: E402
 from solar_gjilan import probability as prob  # noqa: E402
+from solar_gjilan import taylor  # noqa: E402
 
 FIGURE_YEAR = 2023
 
@@ -53,6 +54,7 @@ def main() -> None:
         "fig19_temperature": plots.temperature_derating(temp.build_summary(hourly, daily), temp.hourly_frame(hourly)),
         "fig20_orientation": plots.orientation(ori.build_summary(hourly, daily)),
         "fig21_payback": plots.payback(pay.build_summary(hourly, daily)),
+        "fig22_taylor_noon": plots.taylor_noon(taylor.build_summary()),
     }
     for name, fig in figures.items():
         print(f"saved {plots.save(fig, name).relative_to(cfg.ROOT)}")

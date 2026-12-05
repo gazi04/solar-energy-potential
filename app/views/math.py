@@ -6,11 +6,12 @@ slider re-runs only that tab.
 """
 
 import numpy as np
+import pandas as pd
 import streamlit as st
 from scipy import integrate, stats
 
 from common import beta_fit_season, daily_dataset, day_label, load_summary, show
-from solar_gjilan import derivatives, energy, model, optimize, orientation, plots, sun
+from solar_gjilan import derivatives, energy, model, optimize, orientation, plots, sun, taylor
 
 # (tab label, title, syllabus label, milestone); labels match the notebook headings
 SECTIONS = [
@@ -21,6 +22,7 @@ SECTIONS = [
     ("Trapezoid vs Simpson", "Trapezoid vs Simpson", "weeks 8–9", "M2"),
     ("Optimization", "Optimization: best tilt and azimuth", "weeks 6–7 (+ weeks 4–6: partial derivatives)", "M3, M4"),
     ("Regression + probability", "Regression and probability", "first-lecture topics", "M3"),
+    ("Taylor", "Taylor polynomial of power near noon", "week 6 + learning outcome: Taylor expansion", "M4"),
 ]
 
 
@@ -249,10 +251,43 @@ def tab_regression() -> None:
                f"(about {p_emp * 30:.0f} days a month). The beta fit (MLE) says {100 * p_fit:.0f} %.")
 
 
+@st.fragment
+def tab_taylor() -> None:
+    header(7)
+    st.latex(r"P(s) \approx P(0) + P'(0)\,s + \tfrac{P''(0)}{2!}s^2 + \tfrac{P^{(3)}(0)}{3!}s^3 + "
+             r"\tfrac{P^{(4)}(0)}{4!}s^4,\qquad s = \text{hours from solar noon}")
+    st.latex(r"\cos h = 1 - \tfrac{h^2}{2!} + \tfrac{h^4}{4!} - \dots,\qquad |R_2| \le \tfrac{h^4}{4!},"
+             r"\qquad \int_{-s_0}^{s_0}\left(P_0 - \tfrac{|P''|}{2}s^2\right)ds = \tfrac43 P_0 s_0")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        n = day_slider("t_day")
+        order = st.radio("Order", [2, 4], horizontal=True, key="t_order")
+        half = st.slider("Window ± (h)", 1.0, 6.0, 3.0, step=0.5, key="t_half")
+        date = (pd.Timestamp("2023-01-01") + pd.Timedelta(days=n - 1)).strftime("%Y-%m-%d")
+        s, p = taylor.clear_day(date)
+        d = taylor.noon_derivatives(s, p)
+        q = taylor.taylor_poly(s, d, order)
+        inside = np.abs(s) <= half
+        err = float(np.max(np.abs(q - p)[inside]) / d["p0"])
+        par = taylor.parabola_energy(d["p0"], d["p2"])
+        true_kwh = float(integrate.trapezoid(p, x=s)) / 1000
+        st.metric("P(0) at solar noon", f"{d['p0']:,.0f} W", f"P′ = {d['p1']:+.1f} W/h", delta_color="off")
+        st.metric("P″(0)", f"{d['p2']:.1f} W/h²")
+        st.metric(f"Max error within ±{half:g} h", f"{100 * err:.2f} % of P(0)")
+        st.metric("Parabola area vs true day", f"{par['kwh']:.1f} vs {true_kwh:.1f} kWh",
+                  f"{100 * par['kwh'] / true_kwh:.1f} %", delta_color="off")
+    with c2:
+        show(plots.math_taylor(date, order, half))
+    w1 = taylor.validity_window(s, p, q, d["p0"], 0.01)
+    st.success(f"P′(0) ≈ 0 and P″(0) < 0: noon is the maximum and the curve is a downward parabola there. The "
+               f"order-{order} polynomial stays within 1 % for ±{w1:.1f} h. Near sunrise/sunset power has a kink, "
+               "which no polynomial follows.")
+
+
 st.title("Math")
 st.write("Each tab: formula → slider → live plot → one-line interpretation. Numbers are computed by the package.")
 tabs = st.tabs([s[0] for s in SECTIONS])
 for tab, fn in zip(tabs, [tab_derivatives, tab_differences, tab_newton, tab_ftc, tab_rules, tab_optimization,
-                          tab_regression]):
+                          tab_regression, tab_taylor]):
     with tab:
         fn()
