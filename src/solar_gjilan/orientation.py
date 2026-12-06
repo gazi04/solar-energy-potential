@@ -98,6 +98,32 @@ def grid_partials(e: np.ndarray, tilts: np.ndarray = TILTS, azimuths: np.ndarray
     return {"dE_dbeta": d_beta, "dE_dgamma": d_gamma}
 
 
+def point_steps(e: np.ndarray, tilts: np.ndarray, azimuths: np.ndarray, best: dict[str, Any],
+                tilt: float, azimuth: float) -> dict[str, Any]:
+    """Gradient at a grid point and the Hessian test at the optimum, for the step-by-step display.
+
+    ``best`` is the stored optimum (``tilt``, ``azimuth``, ``kwh``, ``hessian_kwh_per_deg2``). At the grid
+    point nearest to (tilt, azimuth): E, ∂E/∂β, ∂E/∂γ (``grid_partials``), |∇E|. At the optimum: H,
+    D = E_ββ E_γγ − E_βγ², eigenvalues, ``equal_loss`` = √(E_ββ / E_γγ) (degrees of azimuth that cost as
+    much as 1° of tilt). Quadratic (second-order Taylor) model at the point: ``quad_loss`` = ½ ΔᵀHΔ vs the
+    grid ``grid_loss`` = E(point) − E*.
+    """
+    i, j = int(np.argmin(np.abs(tilts - tilt))), int(np.argmin(np.abs(azimuths - azimuth)))
+    part = grid_partials(e, tilts, azimuths)
+    db, dg = float(part["dE_dbeta"][i, j]), float(part["dE_dgamma"][i, j])
+    h = np.asarray(best["hessian_kwh_per_deg2"], dtype=float)
+    delta = np.array([tilts[i] - best["tilt"], azimuths[j] - best["azimuth"]])
+    return {
+        "tilt": float(tilts[i]), "azimuth": float(azimuths[j]), "e": float(e[i, j]),
+        "d_beta": db, "d_gamma": dg, "grad_norm": float(np.hypot(db, dg)),
+        "hessian": h, "D": float(h[0, 0] * h[1, 1] - h[0, 1] ** 2),
+        "eigenvalues": np.linalg.eigvalsh(h),
+        "equal_loss": float(np.sqrt(h[0, 0] / h[1, 1])),
+        "delta": delta, "quad_loss": float(0.5 * delta @ h @ delta),
+        "grid_loss": float(e[i, j] - best["kwh"]),
+    }
+
+
 # --- 2. Optimum, gradient, Hessian ------------------------------------------------------------
 
 

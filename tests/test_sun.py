@@ -7,15 +7,18 @@ from pvlib import solarposition
 from scipy.optimize import newton
 
 from solar_gjilan import config as cfg
-from solar_gjilan import data
+from solar_gjilan import data, sun
 from solar_gjilan.sun import (
     elevation_course,
     horizon_f,
     horizon_fprime,
+    classify_root,
+    newton_steps,
     newton_table,
     sun_position,
     sunrise_exact,
     sunrise_sunset,
+    sunrise_terms,
     to_clock,
 )
 
@@ -87,6 +90,40 @@ def test_newton_converges_in_few_iterations():
     root, table = newton_table(172, t0=6.0)
     assert len(table) - 1 <= 4  # last row is SciPy's final check at the root
     assert root == pytest.approx(sunrise_exact(172), abs=1e-12)
+
+
+def test_newton_steps_first_step_by_hand():
+    # t0 = 6 h: h = -90 deg, cos h = 0, sin h = -1 -> t1 = 6 - (12/pi) tan(phi) tan(delta)
+    root, table = newton_steps(172, t0=6.0)
+    delta = solarposition.declination_spencer71(172)
+    t1 = 6.0 - 12.0 / np.pi * np.tan(np.deg2rad(cfg.LAT)) * np.tan(delta)
+    assert table["t_k"].iloc[1] == pytest.approx(t1, abs=1e-12)
+    assert table["t_k"].iloc[1] == pytest.approx(table["t_k"].iloc[0] + table["step"].iloc[0], abs=1e-12)
+    assert root == pytest.approx(4.4408, abs=1e-4)
+
+
+def test_newton_steps_quadratic_ratio():
+    # e_{k+1} / e_k^2 tends to C = |f''/(2f')| at the root (about 0.0566 1/h on 21 June)
+    _, table = newton_steps(172, t0=6.0)
+    terms = sunrise_terms(172)
+    assert terms["C"] == pytest.approx(0.0566, abs=1e-4)
+    assert table["ratio"].dropna().iloc[-1] == pytest.approx(terms["C"], rel=0.05)
+    _, far = newton_steps(172, t0=11.5)
+    assert far["ratio"].dropna().max() < 1  # rounding-level errors are masked, no 1e6 ratios
+
+
+def test_sunrise_terms_and_winter_step():
+    t = sunrise_terms(172)
+    assert t["t_exact"] == sunrise_exact(172)
+    assert t["cos_h0"] == pytest.approx(-np.tan(np.deg2rad(cfg.LAT)) * np.tan(np.deg2rad(t["delta_deg"])))
+    _, winter = newton_steps(355, t0=6.0)
+    assert winter["f"].iloc[0] < 0 and winter["step"].iloc[0] > 0  # sun below horizon at 6 h -> step forward
+
+
+def test_classify_root():
+    root, _ = newton_steps(172, t0=11.5)  # jumps far away from today's sunrise
+    assert classify_root(root, sunrise_exact(172)) == ("sunset", -2)
+    assert classify_root(sunrise_exact(172), sunrise_exact(172)) == ("sunrise", 0)
 
 
 def test_newton_fails_at_noon():
@@ -184,3 +221,13 @@ def test_course_formula_elevation_vs_pvlib_spa_2023(declination, eot, mae_max):
     err = np.abs(elevation_course(idx, declination, eot) - spa)[spa > 0]
     assert err.mean() < mae_max
     assert err.max() < 1.2
+
+
+@pytest.mark.parametrize("alpha0", [0.0, -0.8333])
+def test_newton_start_range_finds_todays_sunrise(alpha0):
+    lo, hi = sun.NEWTON_T0_RANGE
+    for n in range(1, 366, 7):
+        exact = float(sun.sunrise_exact(n, alpha0))
+        for t0 in np.arange(lo, hi + 0.01, 0.5):
+            root, table = sun.newton_table(n, t0, alpha0)
+            assert root == pytest.approx(exact, abs=1e-9) and len(table) - 1 <= 6

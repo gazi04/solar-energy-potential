@@ -91,3 +91,17 @@ def test_sse_curve_is_parabola_with_minimum_at_least_squares_slope():
     for b in (b_star, b_star + 0.05):  # direct sum with a = ȳ − b x̄
         a = y.mean() - b * x.mean()
         assert float(model.sse_curve(x, y, b)) == pytest.approx(float(np.sum((y - a - b * x) ** 2)), rel=1e-10)
+
+
+def test_regression_steps_normal_equations():
+    rng = np.random.default_rng(0)
+    x = rng.uniform(0, 100, 500)
+    y = 30 - 0.2 * x + rng.normal(0, 3, x.size)
+    d = model.regression_steps(x, y, 0.0, x[:100], y[:100])
+    ls = model.simple_regression(x, y)
+    assert d["slope"] == pytest.approx(ls["slope"]) and d["intercept"] == pytest.approx(ls["intercept"])
+    assert d["r2"] == pytest.approx(d["r"] ** 2)
+    assert d["mse"] == pytest.approx(np.var(y))  # slope 0 = predict the mean
+    assert d["mse_min"] < d["mse"]
+    assert d["mse_min"] == pytest.approx(np.mean((y - ls["intercept"] - ls["slope"] * x) ** 2))
+    assert 0 < d["r2_test"] < 1

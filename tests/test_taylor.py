@@ -55,3 +55,19 @@ def test_clear_june_day_near_noon():
     cm = d["cos_model"]
     for order in (2, 4):
         assert cm["max_rel_error_3h"][order] <= cm["bound_3h"][order] + 1e-12
+
+
+def test_step_numbers_june():
+    d = ty.step_numbers("2023-06-21", 2, 3.0)
+    assert d["c2"] == pytest.approx(d["p2"] / 2) and d["c4"] == pytest.approx(d["p4"] / 24)
+    assert d["cos_err"] <= d["cos_bound"]  # remainder bound holds
+    assert d["parabola_kwh"] == pytest.approx(4 / 3 * d["p0"] * d["s0"] / 1000)
+    assert d["ratio_real"] < d["ratio_cos"] < 0  # real clear sky bends more than the cos model
+    assert d["err"] == d["err2"] and d["err4"] < d["err2"]
+    assert d["sunrise_s"] < -d["s0"] < 0 < d["s0"] < d["sunset_s"]
+
+
+def test_step_numbers_december_order4_worse():
+    d = ty.step_numbers("2023-12-21", 4, 4.0)
+    assert d["err4"] > d["err2"]  # kink at sunset: higher order is not better
+    assert d["cos_err"] <= d["cos_bound"]

@@ -119,6 +119,34 @@ def simple_regression(x: Any, y: Any) -> dict[str, float]:
     return {"intercept": float(y.mean() - b * x.mean()), "slope": b}
 
 
+def regression_steps(x: Any, y: Any, slope: float, x_test: Any = None, y_test: Any = None) -> dict[str, float]:
+    """Every number of the one-feature least-squares fit, for the step-by-step display (Math page).
+
+    Normal equations: ∂SSE/∂a = 0 ⇒ a = ȳ − b·x̄; ∂SSE/∂b = 0 ⇒ b* = Sxy / Sxx, with the centred sums
+    Sxx = Σ(x − x̄)², Sxy = Σ(x − x̄)(y − ȳ), Syy = Σ(y − ȳ)². SSE_min = Syy − b*·Sxy, R² = 1 − SSE/Syy = r².
+    ``mse`` is the mean squared error of the line with slope ``slope`` (and its best intercept);
+    ``mse_mean`` = Syy/n is the error of predicting ȳ for every day (slope 0). ``r2_test``: R² of the
+    fitted line on (x_test, y_test), NaN if not given.
+    """
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    n = x.size
+    dx, dy = x - x.mean(), y - y.mean()
+    sxx, sxy, syy = float(dx @ dx), float(dx @ dy), float(dy @ dy)
+    b = sxy / sxx
+    a = float(y.mean() - b * x.mean())
+    sse_min = syy - b * sxy
+    r2_test = float("nan")
+    if x_test is not None and y_test is not None:
+        xt, yt = np.asarray(x_test, dtype=float), np.asarray(y_test, dtype=float)
+        r2_test = float(1 - ((yt - a - b * xt) ** 2).sum() / ((yt - yt.mean()) ** 2).sum())
+    return {
+        "n": n, "x_mean": float(x.mean()), "y_mean": float(y.mean()), "sxx": sxx, "sxy": sxy, "syy": syy,
+        "slope": b, "intercept": a, "sse_min": sse_min, "mse_min": sse_min / n,
+        "mse": float(sse_curve(x, y, slope)) / n, "mse_mean": syy / n,
+        "r": sxy / float(np.sqrt(sxx * syy)), "r2": 1 - sse_min / syy, "r2_test": r2_test,
+    }
+
+
 def sse_curve(x: Any, y: Any, slopes: Any) -> np.ndarray:
     """Sum of squared errors SSE(b) = Σ (yᵢ − a − b xᵢ)² for each slope b, with the best intercept a = ȳ − b·x̄.
 

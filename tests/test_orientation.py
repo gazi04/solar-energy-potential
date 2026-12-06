@@ -109,3 +109,19 @@ def test_roof_table_and_bands():
     assert r["pct_of_optimum"].loc["S", "15"] == pytest.approx(-22.5)
     band = ori.bands(e, tilts, azs, pcts=(1,))["1pct"]
     assert band["tilt"] == [28.0, 32.0] and band["azimuth"] == [170.0, 190.0]
+
+
+# --- step-by-step numbers (Math page, Optimization tab) ------------------------
+
+
+def test_point_steps_on_quadratic_bowl():
+    tilts, az = np.arange(0.0, 81.0, 2.0), np.arange(60.0, 301.0, 5.0)
+    h = np.array([[-1.4, 0.0], [0.0, -0.36]])
+    best = {"tilt": 30.0, "azimuth": 180.0, "kwh": 6700.0, "hessian_kwh_per_deg2": h.tolist()}
+    tt, aa = np.meshgrid(tilts, az, indexing="ij")
+    e = 6700.0 + 0.5 * (h[0, 0] * (tt - 30) ** 2 + h[1, 1] * (aa - 180) ** 2)
+    d = ori.point_steps(e, tilts, az, best, 50, 120)
+    assert d["d_beta"] == pytest.approx(h[0, 0] * 20)  # central differences are exact for a quadratic
+    assert d["d_gamma"] == pytest.approx(h[1, 1] * -60)
+    assert d["quad_loss"] == pytest.approx(d["grid_loss"])
+    assert d["D"] > 0 and d["equal_loss"] == pytest.approx(np.sqrt(1.4 / 0.36))

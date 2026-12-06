@@ -18,6 +18,10 @@ from scipy.optimize import newton
 from solar_gjilan import config as cfg
 
 PHI = np.deg2rad(cfg.LAT)
+# Start values t0 [solar h] from which Newton finds today's sunrise on every day of the year (geometric and
+# apparent, checked in 0.5 h steps). Outside, f'(t0) is close to 0 (flat near midnight and noon): the first step
+# is huge and Newton converges to the sunrise or sunset of another day.
+NEWTON_T0_RANGE = (2.5, 9.5)
 
 
 def sun_position(index: pd.DatetimeIndex) -> pd.DataFrame:
@@ -143,6 +147,73 @@ def newton_table(n: int, t0: float = 6.0, alpha0: float = 0.0) -> tuple[Any, pd.
     table = pd.DataFrame({"k": range(len(path)), "t_k": path})
     table["error"] = (table["t_k"] - root).abs()
     return root, table
+
+
+def newton_steps(n: int, t0: float = 6.0, alpha0: float = 0.0) -> tuple[float, pd.DataFrame]:
+    """``newton_table`` plus every quantity of each Newton step, for a step-by-step display.
+
+    Columns: k, t_k [h], h_deg (hour angle), f = f(t_k), fprime = f'(t_k) [1/h],
+    step = -f/f' [h] (so t_{k+1} = t_k + step), error = |t_k - root| (root = converged value),
+    ratio = e_{k+1} / e_k^2 [1/h] (tends to |f''/(2f')| for quadratic convergence; NaN on the last row
+    and where e_{k+1} < 1e-12 h, i.e. at rounding level).
+    """
+    delta = float(np.asarray(solarposition.declination_spencer71(n)))
+    root, table = newton_table(n, t0, alpha0)
+    t = table["t_k"].to_numpy(dtype=float)
+    table["h_deg"] = 15.0 * (t - 12.0)
+    table["f"] = np.asarray(horizon_f(t, delta, alpha0), dtype=float)
+    table["fprime"] = np.asarray(horizon_fprime(t, delta), dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        table["step"] = -table["f"] / table["fprime"]
+        e = table["error"].to_numpy(dtype=float)
+        ratio = np.full(e.shape, np.nan)
+        ratio[:-1] = e[1:] / e[:-1] ** 2
+    # e_{k+1} below 1e-12 h is floating-point noise around the root, not a Newton error any more
+    ratio[~np.isfinite(ratio) | (np.append(e[1:], 0.0) < 1e-12)] = np.nan
+    table["ratio"] = ratio
+    table = table[["k", "t_k", "h_deg", "f", "fprime", "step", "error", "ratio"]]
+    return float(root), table
+
+
+def sunrise_terms(n: int, alpha0: float = 0.0) -> dict[str, float]:
+    """Constants of f(t) = A + B cos h - sin(alpha0) and of the exact solution, for day n.
+
+    A = sin(phi) sin(delta), B = cos(phi) cos(delta); exact root cos h0 = (sin(alpha0) - A) / B,
+    t = 12 + h0/15 (h0 < 0, morning). C = |f''/(2 f')| at the root, with
+    f'' = -B cos h (pi/12)^2: the constant of quadratic convergence, e_{k+1} ~ C e_k^2.
+    """
+    delta = float(np.asarray(solarposition.declination_spencer71(n)))
+    a = float(np.sin(PHI) * np.sin(delta))
+    b = float(np.cos(PHI) * np.cos(delta))
+    sin_a0 = float(np.sin(np.deg2rad(alpha0)))
+    cos_h0 = (sin_a0 - a) / b
+    h0 = -float(np.rad2deg(np.arccos(cos_h0)))
+    t_exact = float(sunrise_exact(n, alpha0))
+    f2 = -b * np.cos(np.deg2rad(h0)) * (np.pi / 12.0) ** 2
+    f1 = float(horizon_fprime(t_exact, delta))
+    return {
+        "delta_deg": float(np.rad2deg(delta)),
+        "A": a,
+        "B": b,
+        "sin_a0": sin_a0,
+        "cos_h0": float(cos_h0),
+        "h0_deg": h0,
+        "t_exact": t_exact,
+        "C": float(abs(f2 / (2.0 * f1))),
+    }
+
+
+def classify_root(root: float, t_sunrise: float) -> tuple[str, int]:
+    """Which root of the 24 h periodic f(t) Newton found: ("sunrise" | "sunset", day offset).
+
+    The roots are t_sr + 24 k and (24 - t_sr) + 24 k. Example: root -28.44 h on 21 June
+    (t_sr 4.44 h) is the sunset 19.56 h two days earlier: ("sunset", -2).
+    """
+    for kind, base in (("sunrise", t_sunrise), ("sunset", 24.0 - t_sunrise)):
+        k = round((root - base) / 24.0)
+        if abs(root - base - 24.0 * k) < 1e-6:
+            return kind, int(k)
+    raise ValueError(f"{root} is not a root (sunrise {t_sunrise})")
 
 
 def sunrise_exact(n: ArrayLike, alpha0: float = 0.0) -> Any:

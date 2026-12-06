@@ -97,3 +97,22 @@ def test_clearsky_optimum_2023():
     cs = optimize.clearsky_optimum(2023)
     assert cs["tilt"] == pytest.approx(39, abs=2)
     assert cs["gain_vs_flat_pct"] == pytest.approx(23, abs=2)
+
+
+# --- step-by-step numbers (Math page, Optimization tab) ------------------------
+
+
+def test_tilt_steps_closed_form_and_newton():
+    abc = {"A": 4385.2948, "B": 2477.6044, "C": 1952.8562}
+    tilts = np.arange(0.0, 91.0)
+    kwh = optimize.closed_form_curve(abc, tilts)
+    for beta in (45, 0, 90):
+        d = optimize.tilt_steps(abc, tilts, kwh, beta)
+        assert d["beta_star"] == pytest.approx(np.degrees(np.arctan2(abc["B"], abc["A"])))
+        assert d["newton"][-1] == pytest.approx(d["beta_star"], abs=1e-6)  # Newton on E′ converges
+    assert d["beta_star"] == pytest.approx(29.47, abs=0.01)
+    assert d["d2_star_deg"] == pytest.approx(-d["R"] * (np.pi / 180) ** 2)
+    assert d["e_max_cf"] == pytest.approx(d["R"] + d["C"])
+    assert d["band_half"] == pytest.approx(9.55, abs=0.01)  # 1 % loss band from the Taylor polynomial
+    d = optimize.tilt_steps(abc, tilts, kwh, 45)
+    assert d["d1_cf"] == pytest.approx(d["d1_grid"], abs=0.01)  # grid = closed form here

@@ -71,6 +71,36 @@ def h0_exact(n: int) -> float:
     return float(24 / np.pi * i0 * (np.cos(phi) * np.cos(delta) * np.sin(ws) + ws * np.sin(phi) * np.sin(delta)))
 
 
+def h0_steps(n: int, t: float = 9.0) -> dict[str, float]:
+    """Every number of the FTC derivation of H0 for day n, for the step-by-step display (Math page).
+
+    g0(t) = I0 (A + B cos ω(t − 12)), A = sin φ sin δ, B = cos φ cos δ, ω = π/12 rad/h. Limits from sin α = 0:
+    cos ω_s = −A/B, t_sr/ss = 12 ∓ ω_s/ω. Antiderivative G(t) = I0 (A t + (B/ω) sin ω(t − 12)); FTC:
+    H0 = G(t_ss) − G(t_sr) = (24/π) I0 (B sin ω_s + ω_s A). ``dG``: central difference of G at ``t``, equal to
+    ``g0_t`` (= g0(t)) because G′ = g0. ``quad``/``quad_err``: scipy adaptive integral and its error estimate.
+    """
+    i0, delta = _day_constants(n)
+    a, b = float(np.sin(sun.PHI) * np.sin(delta)), float(np.cos(sun.PHI) * np.cos(delta))
+    w = np.pi / 12
+    ws = float(np.arccos(-a / b))
+    t_sr, t_ss = 12 - ws / w, 12 + ws / w
+
+    def big_g(x: float) -> float:
+        return float(i0 * (a * x + b / w * np.sin(w * (x - 12))))
+
+    quad, quad_err = integrate.quad(lambda x: float(g0_curve(n, x)), t_sr, t_ss)
+    exact = h0_exact(n)
+    eps = 1e-5
+    return {
+        "i0": i0, "delta_deg": float(np.rad2deg(delta)), "A": a, "B": b, "omega": w, "cos_ws": -a / b,
+        "ws": ws, "ws_deg": float(np.rad2deg(ws)), "t_sr": t_sr, "t_ss": t_ss, "day_length": t_ss - t_sr,
+        "g_sr": big_g(t_sr), "g_ss": big_g(t_ss), "ftc": big_g(t_ss) - big_g(t_sr),
+        "term_sin": b * float(np.sin(ws)), "term_ws": ws * a, "exact": exact, "quad": float(quad),
+        "quad_err": float(quad_err), "t_check": t, "dG": (big_g(t + eps) - big_g(t - eps)) / (2 * eps),
+        "g0_t": float(g0_curve(n, t)), "peak": i0 * (a + b), "mean": exact / (t_ss - t_sr),
+    }
+
+
 def rule_errors(f: Callable[[np.ndarray], Any], a: float, b: float, exact: float,
                 n_list: Sequence[int] = (8, 16, 32, 64, 128, 256)) -> pd.DataFrame:
     """|numeric − exact| for the three rules on n equal intervals of [a, b] (n even).
@@ -93,6 +123,81 @@ def rule_errors(f: Callable[[np.ndarray], Any], a: float, b: float, exact: float
             }
         )
     return pd.DataFrame(rows).set_index("step_min")
+
+
+def _rule_sums(n: int, a: float, b: float, intervals: int) -> dict[str, Any]:
+    """Nodes, values, weights and the three rule sums for ``intervals`` equal steps on [a, b]."""
+    t = np.linspace(a, b, intervals + 1)
+    y = np.asarray(g0_curve(n, t), dtype=float)
+    h = (b - a) / intervals
+    w_trap = np.ones(intervals + 1)
+    w_trap[[0, -1]] = 0.5
+    w_simp = np.where(np.arange(intervals + 1) % 2 == 1, 4.0, 2.0)
+    w_simp[[0, -1]] = 1.0
+    return {"t": t, "y": y, "h": h, "w_trap": w_trap, "w_simp": w_simp,
+            "riemann": h * float(y[:-1].sum()), "trapezoid": h * float(w_trap @ y),
+            "simpson": h / 3 * float(w_simp @ y)}
+
+
+def rule_steps(n: int, intervals: int, half_day: bool = False) -> dict[str, Any]:
+    """Every number of the Riemann / trapezoid / Simpson integration of g0 on day n, for the step-by-step display.
+
+    Interval: sunrise → sunset, or sunrise → solar noon (``half_day``). g0(t) = I0 (A + B cos ω(t − 12)),
+    ω = π/12, so all derivatives are exact: f′ = −I0 B ω sin, f″ = −I0 B ω² cos, f‴ = I0 B ω³ sin,
+    f⁗ = I0 B ω⁴ cos.
+
+    Error estimates (numeric − exact):
+      * Euler–Maclaurin end terms: T − I ≈ h²/12 (f′(b) − f′(a)),  S − I ≈ h⁴/180 (f‴(b) − f‴(a))
+        (asymptotic, good once n ≳ 6);
+      * textbook bounds: |E_T| ≤ (b − a) h² max|f″| / 12, |E_S| ≤ (b − a) h⁴ max|f⁗| / 180, with
+        max|cos| = 1 at noon (inside both intervals).
+
+    Keys: i0, A, B, a, b, h, exact; nodes (DataFrame i, t_i, y_i, w_trap, w_simp); riemann, trapezoid,
+    simpson and err_*; trap_first, simp_first (first strip / first pair); pred_trap, pred_simp; bound_trap,
+    bound_simp; err_*_double and ratio_* (error / error with 2n intervals); n_hour, h_hour, err_trap_hour,
+    err_simp_hour (n = even count closest to a 1 h step, like the hourly data).
+    """
+    if intervals < 2 or intervals % 2:
+        raise ValueError("intervals must be even and >= 2 (classic Simpson)")
+    i0, delta = _day_constants(n)
+    big_a = float(np.sin(sun.PHI) * np.sin(delta))
+    big_b = float(np.cos(sun.PHI) * np.cos(delta))
+    w = np.pi / 12
+    a = float(sun.sunrise_exact(n))
+    b = 12.0 if half_day else 24.0 - a
+    exact = h0_exact(n) / (2 if half_day else 1)
+
+    def f1(x: float) -> float:
+        return float(-i0 * big_b * w * np.sin(w * (x - 12)))
+
+    def f3(x: float) -> float:
+        return float(i0 * big_b * w**3 * np.sin(w * (x - 12)))
+
+    s = _rule_sums(n, a, b, intervals)
+    s2 = _rule_sums(n, a, b, 2 * intervals)
+    h, y = s["h"], s["y"]
+    n_hour = max(2, 2 * round((b - a) / 2))
+    s_hour = _rule_sums(n, a, b, n_hour)
+    out: dict[str, Any] = {
+        "i0": i0, "A": big_a, "B": big_b, "a": a, "b": b, "h": h, "exact": exact,
+        "nodes": pd.DataFrame({"i": np.arange(intervals + 1), "t_i": s["t"], "y_i": y,
+                               "w_trap": s["w_trap"], "w_simp": s["w_simp"]}),
+        "trap_first": float(h * (y[0] + y[1]) / 2),
+        "simp_first": float(h / 3 * (y[0] + 4 * y[1] + y[2])),
+        "pred_trap": h**2 / 12 * (f1(b) - f1(a)),
+        "pred_simp": h**4 / 180 * (f3(b) - f3(a)),
+        "bound_trap": (b - a) * h**2 / 12 * i0 * big_b * w**2,
+        "bound_simp": (b - a) * h**4 / 180 * i0 * big_b * w**4,
+        "n_hour": n_hour, "h_hour": (b - a) / n_hour,
+        "err_trap_hour": s_hour["trapezoid"] - exact, "err_simp_hour": s_hour["simpson"] - exact,
+    }
+    for rule in METHODS:
+        err, err2 = s[rule] - exact, s2[rule] - exact
+        out[rule] = s[rule]
+        out[f"err_{rule}"] = err
+        out[f"err_{rule}_double"] = err2
+        out[f"ratio_{rule}"] = err / err2 if abs(err2) > 1e-12 else float("nan")
+    return out
 
 
 def orders(errors: pd.DataFrame, floor: float = 1e-9) -> pd.Series:

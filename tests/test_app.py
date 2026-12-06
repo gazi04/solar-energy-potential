@@ -64,13 +64,42 @@ def test_math_page() -> None:
     assert m["Newton root"] == "4.4408 h"  # 21 June, geometric sunrise (sanity value 4.44 h)
     assert m["Elevation α"] == "48.4°"
     assert not at.warning
+    # Newton step-by-step (21 June, t0 = 6 h): first step by hand and clock time of sunrise
+    assert any(e.label.startswith("Step by step: how Newton") for e in at.expander)
+    text = " ".join(x.value for x in [*at.latex, *at.markdown])
+    assert "t_1 = 6 - " in text and "= 4.4837" in text
+    assert "**05:02**" in text
+    # Derivatives step-by-step (21 June, t = 9 h)
+    assert any(e.label.startswith("Step by step: how we get dα/dt") for e in at.expander)
+    assert "10.802" in text and "70.99" in text
+    # Differences step-by-step (21 June, t = 10.5 h, Δt = 30 min)
+    assert any(e.label.startswith("Step by step: forward vs central") for e in at.expander)
+    assert "-0.8553" in text and "-0.1251" in text
+    # Trapezoid vs Simpson step-by-step (21 June, n = 6, sunrise → sunset)
+    assert any(e.label.startswith("Step by step: trapezoid and Simpson") for e in at.expander)
+    assert "11{,}410.99" in text and "-229.11" in text and "2{,}832.58" in text
+    # Optimization step-by-step (β = 45°, point 50°/120°)
+    assert any(e.label.startswith("Step by step: best tilt") for e in at.expander)
+    assert any(e.label.startswith("Step by step: gradient and Hessian") for e in at.expander)
+    assert "29.47" in text and "1.94" in text
+    # Regression + probability step-by-step (b = 0, JJA, r0 = 0.3)
+    assert any(e.label.startswith("Step by step: least squares") for e in at.expander)
+    assert any(e.label.startswith("Step by step: beta distribution") for e in at.expander)
+    assert "-0.22628" in text and "0.546" in text
+    # Taylor step-by-step (21 June, order 2, ±3 h)
+    assert any(e.label.startswith("Step by step: Taylor polynomial") for e in at.expander)
+    assert "29.73" in text and "-296.37" in text and "1.5002" in text
+    # FTC step-by-step (21 June)
+    assert any(e.label.startswith("Step by step: energy as an area") for e in at.expander)
+    assert "11{,}640.10" in text and "113.389" in text
 
 
 def test_math_page_widgets() -> None:
     at = _run().switch_page("views/math.py").run()
-    at.slider(key="n_t0").set_value(11.5).run()
-    assert not at.exception
-    assert at.warning  # converges to a root of the periodic function, not today's sunrise
+    for t0 in (2.5, 9.5):  # slider ends: still today's sunrise (21 June 4.44 h), no warning
+        at.slider(key="n_t0").set_value(t0).run()
+        assert not at.exception and not at.warning
+        assert _metrics(at)["Newton root"] == "4.4408 h"
     at.slider(key="d_t").set_value(12.0).run()
     assert _metrics(at)["dα/dt (chain rule)"] in ("+0.00 °/h", "-0.00 °/h")
     at.slider(key="r_n").set_value(16).run()

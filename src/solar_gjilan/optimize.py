@@ -199,6 +199,49 @@ def derivatives(e: np.ndarray, tilts: np.ndarray = TILTS) -> dict[str, np.ndarra
     return {"d1": d1, "d2": np.gradient(d1, tilts)}
 
 
+def tilt_steps(abc: dict[str, float], tilts: np.ndarray, kwh: np.ndarray, beta: float,
+               loss: float = 0.01) -> dict[str, Any]:
+    """Every number of the 1-D tilt optimum for the step-by-step display (Math page).
+
+    Closed form E(β) = A cos β + B sin β + C = R cos(β − β*) + C (R = √(A² + B²)):
+    E′ = −A sin β + B cos β = 0 ⇒ tan β* = B/A; E″ = −(A cos β + B sin β) = −R at β* ⇒ maximum.
+    Per degree: E′·(π/180), E″·(π/180)². ``newton``: β_{k+1} = β_k − E′/E″ with the exact closed-form
+    derivatives (the grid E″ is one-sided at the ends). ``band_half``: tilt change that costs ``loss`` of
+    the maximum by the second-order Taylor polynomial, √(2·loss·E_max/|E″(β*)|).
+    Grid values (``e_grid``, ``d1_grid``, ``d2_grid``) come from the real hour-by-hour curve.
+    """
+    a, b, c = float(abc["A"]), float(abc["B"]), float(abc["C"])
+    r = float(np.hypot(a, b))
+    k = np.pi / 180
+
+    def d1(x: float) -> float:
+        return (-a * np.sin(x * k) + b * np.cos(x * k)) * k
+
+    def d2(x: float) -> float:
+        return -(a * np.cos(x * k) + b * np.sin(x * k)) * k**2
+
+    path = [float(beta)]
+    for _ in range(6):
+        step = -d1(path[-1]) / d2(path[-1])
+        path.append(path[-1] + step)
+        if abs(step) < 1e-6:
+            break
+    grid = derivatives(np.asarray(kwh, dtype=float), np.asarray(tilts, dtype=float))
+    beta_star = float(np.rad2deg(np.arctan2(b, a)))
+    d2_star = -r * k**2
+    return {
+        "A": a, "B": b, "C": c, "R": r,
+        "tan_star": b / a, "beta_star": beta_star, "e_max_cf": r + c, "d2_star_deg": d2_star,
+        "e_grid": float(np.interp(beta, tilts, kwh)),
+        "d1_grid": float(np.interp(beta, tilts, grid["d1"])),
+        "d2_grid": float(np.interp(beta, tilts, grid["d2"])),
+        "e_cf": float(a * np.cos(beta * k) + b * np.sin(beta * k) + c),
+        "d1_cf": d1(beta), "d2_cf": d2(beta),
+        "newton": path,
+        "band_half": float(np.sqrt(2 * loss * (r + c) / abs(d2_star))),
+    }
+
+
 def clip_share(inp: dict[str, np.ndarray], tilt: float) -> float:
     """Share of sun-up hours with the sun behind the panel (cos θ < 0, clipped)."""
     s = power.sun_vectors(inp["elevation"], inp["azimuth"])

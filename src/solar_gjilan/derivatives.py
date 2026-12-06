@@ -46,6 +46,122 @@ def central_diff(f: Func, t: np.ndarray, dt: float) -> np.ndarray:
     return (np.asarray(f(t + dt)) - np.asarray(f(t - dt))) / (2 * dt)
 
 
+def elevation_steps(n: int, t: float, dt_lin: float = 0.25, dt_num: float = 1 / 60) -> dict[str, float]:
+    """Every intermediate number of dα/dt at solar time t on day n, for the step-by-step display.
+
+    sin α = u = A + B cos h, A = sin φ sin δ, B = cos φ cos δ, h = 15°(t − 12).
+    Implicit differentiation: cos α · α′ = u′ = −B sin h · π/12  ⇒  α′ = u′ / cos α  [rad/h].
+    Noon (h = 0): α′ = 0, α_max = 90° − |φ − δ|, α″(12) = −B (π/12)² / cos α_max (closed form).
+
+    Keys: delta_deg, A, B, h_deg, u, alpha_deg, cos_alpha, uprime [rad/h], rate_rad [rad/h],
+    rate_deg [°/h], central_deg (central difference, step dt_num h), alpha_max_deg,
+    alpha2_noon_deg [°/h²] (closed form), alpha2_noon_num (second central difference, step dt_num),
+    alpha_next_lin / alpha_next_true (α at t + dt_lin from the tangent line / from the formula),
+    noon_drop_true (α(12) − α(12 + dt_lin)).
+    """
+    from pvlib import solarposition
+
+    delta = float(np.asarray(solarposition.declination_spencer71(n)))
+    a = float(np.sin(sun.PHI) * np.sin(delta))
+    b = float(np.cos(sun.PHI) * np.cos(delta))
+    h = np.deg2rad(15.0 * (t - 12.0))
+    u = a + b * float(np.cos(h))
+    alpha = float(np.arcsin(u))
+    uprime = -b * float(np.sin(h)) * np.pi / 12.0
+    rate_rad = uprime / float(np.cos(alpha))
+    alpha_max = float(np.arcsin(a + b))
+
+    def f(x: np.ndarray) -> np.ndarray:
+        return np.asarray(sun.elevation_formula(n, x), dtype=float)
+
+    noon = np.array([12.0 - dt_num, 12.0, 12.0 + dt_num])
+    a_m, a_0, a_p = f(noon)
+    alpha_deg = float(np.rad2deg(alpha))
+    return {
+        "delta_deg": float(np.rad2deg(delta)),
+        "A": a,
+        "B": b,
+        "h_deg": 15.0 * (t - 12.0),
+        "u": u,
+        "alpha_deg": alpha_deg,
+        "cos_alpha": float(np.cos(alpha)),
+        "uprime": uprime,
+        "rate_rad": rate_rad,
+        "rate_deg": float(np.rad2deg(rate_rad)),
+        "central_deg": float(central_diff(f, np.array(t), dt_num)),
+        "alpha_max_deg": float(np.rad2deg(alpha_max)),
+        "alpha2_noon_deg": float(np.rad2deg(-b * (np.pi / 12.0) ** 2 / np.cos(alpha_max))),
+        "alpha2_noon_num": float((a_p - 2 * a_0 + a_m) / dt_num**2),
+        "alpha_next_lin": alpha_deg + float(np.rad2deg(rate_rad)) * dt_lin,
+        "alpha_next_true": float(f(np.array(t + dt_lin))),
+        "noon_drop_true": float(a_0 - f(np.array(12.0 + dt_lin))),
+    }
+
+
+ROUNDOFF_STEPS_H = (1e-2, 1e-5, 1e-8, 1e-12)
+
+
+def difference_steps(n: int, t: float, dt_min: float) -> dict[str, float]:
+    """Every number of the forward/central difference of α(t) at solar time t, step dt_min minutes.
+
+    Taylor: forward = α′ + α″Δt/2 + α‴Δt²/6 + …, central = α′ + α‴Δt²/6 + … (α″ cancels).
+    α″ and α‴ come from the exact α′ (``sun.elevation_rate``) by small central differences
+    (steps 1e-3 h and 1e-2 h: errors ~1e-7 and ~1e-5, far below the effects shown).
+
+    Keys: dt_h; alpha_m, alpha_0, alpha_p (α at t − Δt, t, t + Δt); exact, forward, central [°/h];
+    err_fwd, err_cen; a2 [°/h²], a3 [°/h³]; pred_fwd1 (α″Δt/2), pred_fwd2 (+ α‴Δt²/6), pred_cen
+    (α‴Δt²/6); err_fwd_half, err_cen_half (step Δt/2); ratio_fwd, ratio_cen (error / half error, NaN when
+    the half error is below 1e-12); hourly_fwd, hourly_cen (errors at Δt = 1 h, the data step);
+    round_<step> (central error for each step in ``ROUNDOFF_STEPS_H``, in hours).
+    """
+
+    def f(x: np.ndarray) -> np.ndarray:
+        return np.asarray(sun.elevation_formula(n, x), dtype=float)
+
+    def rate(x: float) -> float:
+        return float(sun.elevation_rate(n, x))
+
+    dt = dt_min / 60.0
+    tt = np.array(t)
+    exact = rate(t)
+    a_m, a_0, a_p = f(np.array([t - dt, t, t + dt]))
+    fwd = float(forward_diff(f, tt, dt))
+    cen = float(central_diff(f, tt, dt))
+    a2 = (rate(t + 1e-3) - rate(t - 1e-3)) / 2e-3
+    a3 = (rate(t + 1e-2) - 2 * exact + rate(t - 1e-2)) / 1e-4
+    err_fwd_half = float(forward_diff(f, tt, dt / 2)) - exact
+    err_cen_half = float(central_diff(f, tt, dt / 2)) - exact
+
+    def ratio(err: float, half: float) -> float:
+        return err / half if abs(half) > 1e-12 else float("nan")
+
+    out = {
+        "dt_h": dt,
+        "alpha_m": float(a_m),
+        "alpha_0": float(a_0),
+        "alpha_p": float(a_p),
+        "exact": exact,
+        "forward": fwd,
+        "central": cen,
+        "err_fwd": fwd - exact,
+        "err_cen": cen - exact,
+        "a2": a2,
+        "a3": a3,
+        "pred_fwd1": a2 * dt / 2,
+        "pred_fwd2": a2 * dt / 2 + a3 * dt**2 / 6,
+        "pred_cen": a3 * dt**2 / 6,
+        "err_fwd_half": err_fwd_half,
+        "err_cen_half": err_cen_half,
+        "ratio_fwd": ratio(fwd - exact, err_fwd_half),
+        "ratio_cen": ratio(cen - exact, err_cen_half),
+        "hourly_fwd": float(forward_diff(f, tt, 1.0)) - exact,
+        "hourly_cen": float(central_diff(f, tt, 1.0)) - exact,
+    }
+    for step in ROUNDOFF_STEPS_H:
+        out[f"round_{step:.0e}"] = float(central_diff(f, tt, step)) - exact
+    return out
+
+
 # --- 2. Error study on the sun elevation -------------------------------------
 
 

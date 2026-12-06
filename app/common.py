@@ -16,7 +16,7 @@ from solar_gjilan import clean, model, payback, probability
 from solar_gjilan import config as cfg
 
 # Summary files written by the package CLIs (`uv run python -m solar_gjilan.<name>`).
-SUMMARIES = ("energy", "optimize", "temperature", "orientation", "payback", "probability", "model")
+SUMMARIES = ("energy", "optimize", "temperature", "orientation", "payback", "probability", "model", "taylor")
 
 # Household tariff blocks (EUR/kWh excl. VAT, day / night), from config
 TARIFFS = {

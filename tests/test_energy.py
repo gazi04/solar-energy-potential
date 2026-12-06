@@ -88,3 +88,42 @@ def test_yearly_kwh_complete_day_mean():
     out = energy.yearly_kwh(daily, complete)
     assert out["complete_day_mean"] == pytest.approx(30 * 10.0 / energy.N_YEARS)
     assert out["sum"] == pytest.approx(29 * 10.0 / energy.N_YEARS)
+
+
+# --- step-by-step numbers (Math page, Trapezoid vs Simpson tab) ----------------
+
+
+def test_rule_steps_sums_predictions_and_bounds():
+    from scipy import integrate as si
+
+    d = energy.rule_steps(172, 6)
+    t, y = d["nodes"]["t_i"].to_numpy(), d["nodes"]["y_i"].to_numpy()
+    assert d["trapezoid"] == pytest.approx(float(si.trapezoid(y, x=t)), abs=1e-9)
+    assert d["simpson"] == pytest.approx(float(si.simpson(y, x=t)), abs=1e-9)
+    assert d["riemann"] == pytest.approx(d["trapezoid"], abs=1e-9)  # full day: y0 = yn = 0
+    assert d["err_trapezoid"] == pytest.approx(-229.11, abs=0.01)
+    assert d["simp_first"] == pytest.approx(2832.58, abs=0.01)
+    assert d["pred_trap"] == pytest.approx(d["err_trapezoid"], rel=0.02)  # Euler–Maclaurin end terms
+    assert d["pred_simp"] == pytest.approx(d["err_simpson"], rel=0.10)
+    assert abs(d["err_trapezoid"]) <= d["bound_trap"] and abs(d["err_simpson"]) <= d["bound_simp"]
+
+
+def test_rule_steps_orders():
+    d = energy.rule_steps(172, 16)
+    assert d["ratio_trapezoid"] == pytest.approx(4, rel=0.02)
+    assert d["ratio_simpson"] == pytest.approx(16, rel=0.02)
+    half = energy.rule_steps(172, 16, half_day=True)
+    assert half["ratio_riemann"] == pytest.approx(2, rel=0.05)  # end value at noon is not 0
+    with pytest.raises(ValueError):
+        energy.rule_steps(172, 5)
+
+
+@pytest.mark.parametrize("n", [172, 355])
+def test_h0_steps_ftc(n):
+    d = energy.h0_steps(n)
+    assert d["ftc"] == pytest.approx(d["exact"], rel=1e-10)  # G(t_ss) − G(t_sr) = closed form
+    assert d["quad"] == pytest.approx(d["exact"], rel=1e-8)
+    assert d["dG"] == pytest.approx(d["g0_t"], rel=1e-6)  # G′ = g0
+    assert d["t_sr"] == pytest.approx(float(sun.sunrise_exact(n)), abs=1e-9)
+    assert d["day_length"] == pytest.approx(2 * d["ws"] / d["omega"])
+    assert d["term_sin"] + d["term_ws"] == pytest.approx(d["exact"] * np.pi / (24 * d["i0"]))

@@ -75,3 +75,16 @@ def test_run_survival_starts_at_one():
     assert list(s.loc[1]) == [1.0, 1.0, 1.0]
     assert s.loc[3, "markov"] == pytest.approx(0.25)
     assert s.loc[2, "empirical"] == pytest.approx(0.5)
+
+
+def test_beta_steps_score_equations_and_probability():
+    from scipy import stats
+
+    r = stats.beta.rvs(2.4, 0.6, size=2000, random_state=1)
+    d = prob.beta_steps(r, 0.3)
+    assert d["score_a_lhs"] == pytest.approx(d["score_a_rhs"], abs=1e-4)  # MLE: ∂ℓ/∂a = 0
+    assert d["score_b_lhs"] == pytest.approx(d["score_b_rhs"], abs=1e-4)
+    assert d["ll"] > d["ll_a"] and d["ll"] > d["ll_b"]  # maximum
+    assert d["p_quad"] == pytest.approx(d["p_fit"], abs=1e-8)
+    assert d["ks_crit"] == pytest.approx(1.36 / np.sqrt(2000))
+    assert d["a"] == pytest.approx(2.4, rel=0.15) and d["b"] == pytest.approx(0.6, rel=0.15)

@@ -153,6 +153,38 @@ def day_summary(date: str, tilt: float = cfg.REF_TILT) -> dict[str, Any]:
     }
 
 
+def step_numbers(date: str, order: int = 2, half: float = COMPARE_H, tilt: float = cfg.REF_TILT) -> dict[str, float]:
+    """Every number of the Taylor tab for one clear day, for the step-by-step display (Math page).
+
+    Keys: p0…p4 (derivatives at noon), c0…c4 (coefficients P⁽ᵏ⁾/k!), argmax_min (minutes from solar noon to
+    the true peak), sunrise_s/sunset_s (first/last s with P > 0), drop_1h (−P″/2: drop one hour from noon by
+    the parabola), err2/err4 and err (max |polynomial − P|/P₀ within ±``half``, order 2, 4 and ``order``),
+    window1 (1 % window of ``order``), a, b, ratio_cos (−b(π/12)²/(a + b)), ratio_real (P″/P₀), h_half
+    ((π/12)·half), cos_err and cos_bound (cos model, order ``order``, relative to a + b, within ±``half``),
+    s0, parabola_kwh, true_kwh.
+    """
+    s, p = clear_day(date, tilt)
+    d = noon_derivatives(s, p)
+    inside = np.abs(s) <= half
+    errs = {o: float(np.max(np.abs(taylor_poly(s, d, o) - p)[inside]) / d["p0"]) for o in (2, 4)}
+    a, b = cos_coefficients(int(pd.Timestamp(date).day_of_year), tilt)
+    w = np.pi / 12
+    h = w * s[inside]
+    par = parabola_energy(d["p0"], d["p2"])
+    lit = s[p > 0]
+    return {
+        **d, **{f"c{k}": d[f"p{k}"] / factorial(k) for k in range(5)},
+        "argmax_min": 60 * float(s[np.argmax(p)]),
+        "sunrise_s": float(lit.min()), "sunset_s": float(lit.max()), "drop_1h": -d["p2"] / 2,
+        "err2": errs[2], "err4": errs[4], "err": errs[order],
+        "window1": validity_window(s, p, taylor_poly(s, d, order), d["p0"], 0.01),
+        "a": a, "b": b, "ratio_cos": -b * w**2 / (a + b), "ratio_real": d["p2"] / d["p0"], "h_half": w * half,
+        "cos_err": float(np.max(np.abs(b * (cos_taylor(h, order) - np.cos(h))))) / (a + b),
+        "cos_bound": float(b * cos_remainder_bound(w * half, order)[()]) / (a + b),
+        "s0": par["s0_h"], "parabola_kwh": par["kwh"], "true_kwh": float(integrate.trapezoid(p, x=s)) / 1000,
+    }
+
+
 def year_ratio(tilt: float = cfg.REF_TILT, year: int = 2023, step_s: float = 300.0) -> pd.DataFrame:
     """Parabola energy vs true clear-sky energy for every day of ``year`` (5-min grid)."""
     rows = []

@@ -123,6 +123,47 @@ def beta_fit(r: Any, scale: float = 1.0) -> dict[str, float]:
             "share_clipped_at_1": float((r >= scale * CLIP[1]).mean())}
 
 
+def beta_steps(r: Any, r0: float = BAD_THRESHOLD, fit: dict[str, float] | None = None,
+               days: int = 30) -> dict[str, float]:
+    """Every number of the beta model of the clearness ratio, for the step-by-step display (Math page).
+
+    MLE: ℓ(a, b) = (a − 1)Σ ln r + (b − 1)Σ ln(1 − r) − n ln B(a, b). Setting ∂ℓ/∂a = ∂ℓ/∂b = 0 gives the
+    score equations ψ(a) − ψ(a + b) = mean ln r and ψ(b) − ψ(a + b) = mean ln(1 − r) (ψ = digamma), which
+    have no closed form; ``beta_fit`` solves them numerically (r clipped to ``CLIP`` because ln 0 is −∞).
+    ``fit``: a result of ``beta_fit(r)`` (pass a cached one to avoid refitting).
+
+    Keys: n, clip_share; a, b, mean (a/(a + b)); mom_a, mom_b (method of moments, the usual start values);
+    score_a_lhs/rhs, score_b_lhs/rhs; ll (at the fit), ll_a, ll_b (a or b × 1.05); p_fit (beta CDF at r0),
+    p_quad (numeric integral of the density), p_emp (share of days with r < r0); ks_d, ks_crit
+    (1.36/√n, 5 % level); days_fit, days_emp (expected bad days in ``days`` days).
+    """
+    from scipy import integrate, special
+
+    r = np.asarray(r, dtype=float)
+    x = np.clip(r, CLIP[0], CLIP[1])
+    fit = fit if fit is not None else beta_fit(r)
+    a, b = fit["a"], fit["b"]
+    m, v = float(x.mean()), float(x.var())
+    k = m * (1 - m) / v - 1
+    mean_ln, mean_ln1 = float(np.log(x).mean()), float(np.log1p(-x).mean())
+
+    def ll(aa: float, bb: float) -> float:
+        return float(x.size * ((aa - 1) * mean_ln + (bb - 1) * mean_ln1 - special.betaln(aa, bb)))
+
+    p_fit = float(stats.beta.cdf(r0, a, b))
+    p_emp = float((r < r0).mean())
+    return {
+        "n": int(r.size), "clip_share": float(((r <= CLIP[0]) | (r >= CLIP[1])).mean()),
+        "a": a, "b": b, "mean": a / (a + b), "mom_a": m * k, "mom_b": (1 - m) * k,
+        "score_a_lhs": float(special.digamma(a) - special.digamma(a + b)), "score_a_rhs": mean_ln,
+        "score_b_lhs": float(special.digamma(b) - special.digamma(a + b)), "score_b_rhs": mean_ln1,
+        "ll": ll(a, b), "ll_a": ll(1.05 * a, b), "ll_b": ll(a, 1.05 * b),
+        "p_fit": p_fit, "p_quad": float(integrate.quad(lambda t: stats.beta.pdf(t, a, b), 0, r0)[0]),
+        "p_emp": p_emp, "ks_d": fit["ks_d"], "ks_crit": 1.36 / float(np.sqrt(r.size)),
+        "days_fit": days * p_fit, "days_emp": days * p_emp,
+    }
+
+
 def beta_fits(cal: pd.DataFrame) -> pd.DataFrame:
     """Beta fit of the calibrated clearness ratio per season, plus a scale-1.2 variant (DJF check)."""
     rows = {s: beta_fit(cal.loc[cal["season"] == s, "r"]) for s in SEASON_ORDER}

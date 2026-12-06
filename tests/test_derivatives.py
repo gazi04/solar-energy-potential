@@ -12,6 +12,55 @@ from solar_gjilan import clean, data, derivatives, sun
 FIX = Path(__file__).parent / "fixtures"
 
 
+# --- step-by-step numbers (Math page) ----------------------------------------
+
+
+def test_elevation_steps_chain_rule_and_two_routes():
+    d = derivatives.elevation_steps(172, 9.0)
+    assert d["alpha_deg"] == pytest.approx(48.352, abs=1e-3)
+    assert d["rate_deg"] == pytest.approx(float(sun.elevation_rate(172, 9.0)), abs=1e-12)
+    assert d["rate_deg"] == pytest.approx(10.802, abs=1e-3)
+    # implicit route u'/cos(alpha) equals the arcsin route u'/sqrt(1 - u^2)
+    assert d["rate_rad"] == pytest.approx(d["uprime"] / np.sqrt(1 - d["u"] ** 2), rel=1e-12)
+    assert d["central_deg"] == pytest.approx(d["rate_deg"], abs=1e-4)
+    assert abs(d["alpha_next_true"] - d["alpha_next_lin"]) < 0.05  # tangent line, 15 min ahead
+    assert derivatives.elevation_steps(172, 15.0)["rate_deg"] == pytest.approx(-d["rate_deg"])  # symmetry
+
+
+def test_elevation_steps_noon_maximum():
+    from solar_gjilan import config as cfg
+
+    for n, top in ((172, 71.0), (355, 24.1)):
+        d = derivatives.elevation_steps(n, 12.0)
+        assert d["rate_deg"] == pytest.approx(0, abs=1e-12)
+        assert d["alpha_max_deg"] == pytest.approx(90 - abs(cfg.LAT - d["delta_deg"]), abs=1e-9)
+        assert d["alpha_max_deg"] == pytest.approx(top, abs=0.05)
+        assert d["alpha2_noon_deg"] < 0  # second-derivative test: maximum
+        assert d["alpha2_noon_deg"] == pytest.approx(d["alpha2_noon_num"], abs=1e-3)
+        # flat tangent at noon: the drop over 15 min is the second-order Taylor term
+        assert d["noon_drop_true"] == pytest.approx(0.5 * abs(d["alpha2_noon_deg"]) * 0.25**2, rel=0.01)
+
+
+def test_difference_steps_taylor_prediction():
+    d = derivatives.difference_steps(172, 10.5, 30)
+    assert d["err_fwd"] == pytest.approx(-0.8553, abs=1e-4)
+    assert d["err_cen"] == pytest.approx(-0.1251, abs=1e-4)
+    assert d["pred_fwd2"] == pytest.approx(d["err_fwd"], rel=0.03)  # two Taylor terms
+    assert abs(d["pred_fwd1"] - d["err_fwd"]) > 0.1  # one term is not enough at 30 min
+    assert d["pred_cen"] == pytest.approx(d["err_cen"], rel=0.01)
+    assert d["hourly_cen"] == pytest.approx(-0.504, abs=1e-3)
+    assert abs(d["round_1e-12"]) > 1e3 * abs(d["round_1e-05"])  # round-off wins for tiny steps
+
+
+def test_difference_steps_orders_and_noon():
+    d = derivatives.difference_steps(172, 10.5, 1)
+    assert d["ratio_fwd"] == pytest.approx(2, rel=0.01)
+    assert d["ratio_cen"] == pytest.approx(4, rel=0.01)
+    noon = derivatives.difference_steps(172, 12.0, 30)
+    assert noon["err_cen"] == pytest.approx(0, abs=1e-12)  # symmetry
+    assert np.isnan(noon["ratio_cen"])
+
+
 # --- difference formulas -----------------------------------------------------
 
 
