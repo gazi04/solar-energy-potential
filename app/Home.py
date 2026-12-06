@@ -1,4 +1,5 @@
-"""Entry point of the two-page app: `uv run streamlit run app/Home.py` (from the project root)."""
+"""Entry point of the two-page app: `PYTHONPATH=src uv run streamlit run app/Home.py` (from the project root;
+PYTHONPATH=src lets Streamlit reload edited modules of the package, otherwise restart after changing src/)."""
 
 import streamlit as st
 
