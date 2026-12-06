@@ -1,6 +1,8 @@
 # M4 Plan — Extras: temperature, azimuth, payback, app
 
-> Status: **step 1 (temperature derating) and step 2 (azimuth) done (2026-12-03)**; payback and the app are planned later in this file.
+> Status: **steps 1 (temperature derating), 2 (azimuth) and 3 (payback) done (2026-12-03)**; steps 4a (app setup), 4b (Results page) and 4c (Math page) done (2026-12-04): the app is complete. Optional step 5 (Taylor near noon) done (2026-12-04).
+>
+> **Later changes (2026-12-05):** every Math tab got a "Step by step" expander (`app/steps.py`, numbers from package helpers; see ROADMAP decision log). The Newton start slider is now 2.5–9.5 h (`sun.NEWTON_T0_RANGE`), not 0.5–11.5 as planned in step 4c below: outside that range Newton finds another day's root. Run the app with `PYTHONPATH=src uv run streamlit run app/Home.py` so package edits reload.
 >
 > **Step 1 results:** 5 kWp at 35°: 6,977 kWh/yr at 25 °C → **6,700** free-standing (−4.0 %), **6,478** roof-mounted (−7.1 %). Own vs PVcalc +6.5 % → **+2.2 %**. After removing our temperature loss, PVGIS's remaining extra loss is flat (−5.6 … −6.8 %) in every month, so the model explains the whole seasonal shape. Best tilt stays 30°. +1 °C air → −28 kWh/yr (differential exact). 109 tests pass; basedpyright 0 errors; all earlier processed files and fig01–18 byte-identical.
 > **Step 2 results:** best orientation **30° tilt, facing south** (0.4° east; PVcalc 1° east), 6,716 kWh free-standing; ∇E ≈ 0, Hessian negative definite (D > 0); 2° azimuth error ≈ 1° tilt error; 5° install error −17 kWh (Taylor). Roof: SE/SW −4 %, E/W −11 … −15 % at 15–30°, north −20 … −33 %. 115 tests pass; earlier outputs byte-identical.
@@ -301,4 +303,375 @@ Plan: three read-analyze-improve rounds; the student chose €860/kWp, net meter
 `config` economics constants; `payback` (tariff windows, value sweeps, `Economics`, closed form / Newton / cash-flow payback, NPV, IRR, LCOE, sensitivity grid, differentials, scenarios, roof values, CLI → `payback_summary.json`, strict JSON with null for "never"); `plots.payback` (fig21); notebook 04 Part C § 17–24; `tests/test_payback.py` (9 tests).
 
 ## Step 4 — App
-Not planned yet (see ROADMAP M4).
+
+### Step 4a — App setup (Streamlit dependency + two-page skeleton)
+
+**Plan v3, after 3 read-analyze-improve rounds.**
+
+Review log:
+- **v1 → v2:** v1 used the old `pages/` folder auto-discovery, had no shared data layer, "coming soon"
+  pages that prove nothing, no test, and no privacy setting (Streamlit sends usage stats by default).
+  v2: `st.navigation` router, `app/common.py` cached loaders, real headline numbers from the JSON
+  summaries, `.streamlit/config.toml` (stats off), AppTest smoke test, full docs list.
+- **v2 → v3:** checked numbers against `*_summary.json` (roof-mounted values differ from free-standing:
+  best 30.1°/179.8°, not 30.2°/179.6°, so each metric names its setup); added missing-file handling;
+  week labels taken from notebook headings; Math sections as one data list so later steps fill them one
+  by one; `config.toml` is read from the working dir (run from project root); theme = `plots.py` palette;
+  dropped a plotting helper not needed yet (comes with Page 1); verify `AppTest.switch_page` exists.
+
+#### Context
+ROADMAP M4 has one open block: a two-page Streamlit app (decided 2026-11-28): **Results** (tilt/azimuth →
+kWh, payback, bad-day chance) and **Math** (one interactive section per course topic: formula → slider →
+plot → interpretation). It is the live demo in M6. This step is only the first box: *"Add `streamlit`
+dependency; app skeleton with two pages"*. Sliders and plots come in the next steps (4b Results, 4c Math).
+Outcome: `uv run streamlit run app/Home.py` opens a working two-page app that already reads the package
+outputs, so the next steps only add content.
+
+#### What it is (study notes)
+Streamlit is a Python library that turns a script into a web page. Every widget change re-runs the
+script top to bottom; `st.cache_data` keeps results of slow functions (file reads) between re-runs.
+`st.navigation([st.Page(...), ...])` in the entry script is the current multipage API: the entry file is a
+router (page config, shared sidebar), each page is its own file. Runs locally at `localhost:8501`, no
+internet needed.
+
+#### Decisions (K1–K6)
+- **K1** `streamlit` as a main dependency (`uv add streamlit`), not a dev group: the app is a deliverable,
+  `uv sync` must give everything.
+- **K2** Router `app/Home.py` (name already in ROADMAP) + `app/views/results.py`, `app/views/math.py`
+  (folder not called `pages/`, to avoid Streamlit's legacy auto-discovery).
+- **K3** App only reads package outputs: `data/processed/*_summary.json` via `solar_gjilan.config.PROCESSED_DIR`;
+  no new math in `app/` and no changes to `src/solar_gjilan/`.
+- **K4** `.streamlit/config.toml` at project root: `browser.gatherUsageStats = false` (offline/privacy),
+  light theme from `plots.py` (`primaryColor #2a78d6`, `backgroundColor #fcfcfb`, `textColor #0b0b0b`).
+- **K5** Results skeleton shows the base case already computed (roof-mounted, 5 kWp, 30° S): metrics only.
+- **K6** Math skeleton = list of 7 sections with syllabus week labels (from notebook headings), each a
+  placeholder.
+
+#### Implementation
+1. `uv add streamlit` → `pyproject.toml`, `uv.lock`.
+2. `.streamlit/config.toml` (K4).
+3. `app/common.py` (glue only):
+   - `SUMMARIES = ("energy", "optimize", "temperature", "orientation", "payback", "probability", "model")`
+   - `@st.cache_data load_summary(name) -> dict`: reads `cfg.PROCESSED_DIR / f"{name}_summary.json"`;
+     if missing: `st.error("… run uv run python -m solar_gjilan.<name>")` + `st.stop()`.
+4. `app/Home.py`: `st.set_page_config(page_title="Solar Gjilan", layout="wide")`; sidebar caption
+   (Gjilan 42.46° N, 21.47° E, PVGIS-SARAH3 2005–2023, 5 kWp); `st.navigation([Page(views/results.py,
+   title="Results", default=True), Page(views/math.py, title="Math")]).run()`.
+5. `app/views/results.py`: title + one-line question; 4 `st.metric` (with `help=` naming the setup):
+   - Yearly energy: `payback.base.kwh` 6,493 kWh (roof-mounted, 30° S, with temperature)
+   - Best orientation: `orientation.mountings.roof_mounted.best` 30.1° / 179.8°, +9.3 % vs flat
+   - Payback: `payback.base.simple_years` 6.9 yr (discounted 8.8 yr as delta/caption)
+   - Bad days: `probability.p_bad` 21 % (worst month Jan 47 %)
+   - `st.info`: "Sliders for tilt, azimuth, system size and price come next (step 4b)."
+6. `app/views/math.py`: `SECTIONS` list of (title, week label, milestone):
+   Derivatives (weeks 4–5, M1) · Numerical differences (weeks 4–5, M1) · Newton's method (week 6, M1) ·
+   Antiderivative / FTC (weeks 8–9, M2) · Trapezoid vs Simpson (weeks 8–9, M2) · Optimization (weeks 6–7,
+   M3/M4) · Regression + probability (first-lecture topics, M3). Loop → `st.subheader` + `st.caption`
+   (week) + `st.info("Interactive section comes in step 4c")`.
+7. `tests/test_app.py` (`streamlit.testing.v1.AppTest`, timeout 30 s): Home runs with no exception and
+   shows 4 metrics with the expected values; `switch_page("views/math.py")` runs with 7 subheaders.
+   Skip if `data/processed/payback_summary.json` is missing.
+8. Docs: ROADMAP (tick box, decision log row K1–K6, run command), `docs/plans/M4_PLAN.md` Step 4 section
+   (this plan + as built), CLAUDE.md (status, command `uv run streamlit run app/Home.py`, architecture
+   line), README usage line.
+
+#### Verification
+- `uv run pytest` (all pass; count = old + new), `uvx basedpyright --pythonpath .venv/bin/python` 0 errors.
+- `uv run streamlit run app/Home.py --server.headless true` in background → `curl localhost:8501` 200,
+  then stop it. Both pages checked via AppTest.
+- `git status`: only expected files changed; `data/processed/` untouched.
+- Propose commit groups as text (no git).
+
+#### As built (differences from the plan)
+- Streamlit 1.68.0. The first live run printed an "External URL" (Streamlit looks up the public IP online)
+  and listened on all interfaces → added `[server] address = "localhost"` to `.streamlit/config.toml`
+  (local only, no lookup).
+- Payback metric shows simple years with discounted years as the second line; bad-day metric names the
+  worst month (January, 47 %).
+- 126 tests pass (124 + 2 in `tests/test_app.py`), basedpyright 0 errors, `data/processed/` untouched.
+
+### Step 4b — App Page 1: Results (sliders → kWh, payback, bad-day chance)
+
+**Plan v3, after 3 read-analyze-improve rounds.**
+
+Review log:
+- **v1 → v2:** v1 interpolated the JSON tilt × azimuth grids (`RegularGridInterpolator`) and multiplied by a
+  fixed 9.66 c/kWh. Wrong in two ways: bilinear values are approximate, and value per kWh depends on
+  orientation (west 9.68 c vs east 9.50 c, tariff hours). Read-only prototype: loading data + `payback.value_inputs`
+  takes ~3 s once, then `payback.yearly` for one orientation takes **30 ms** and reproduces the summary exactly
+  (6,493.35 kWh, €627.40). → compute live, cached inputs. "Price" in the roadmap is ambiguous → both system
+  price (€/kWp) and electricity tariff block. kWp scaling is math → belongs in the package (new function + test).
+- **v2 → v3:** `pv_power` is linear in P_peak (no inverter clipping) ⇒ kWh and € scale with kWp, so **kWp
+  cancels in T = C/S**: simple payback does not depend on size. Shown as a caption (study point), tested.
+  kWp capped at `cfg.MAX_HOUSEHOLD_KW` (7). Gain vs flat uses the same mounting. Azimuth slider in pvlib
+  convention (180 = south) with compass name shown. `measures` returns ∞/None for "never" → display text.
+  Missing hourly CSV → hint. Charts through `plots.py` (palette), figures closed after `st.pyplot`.
+- **v3 check:** rerun cost (~60 ms compute + ~4 small matplotlib figures) is fine without fragments.
+  Consistency test: app defaults must equal `payback_summary.json` (live vs stored numbers). Read the
+  `dataviz` skill before writing chart code. Bad-day chance does not depend on orientation (ratio to clear
+  sky): say so.
+
+#### Context
+ROADMAP M4 app, box 2: *"Page 1 — Results: tilt + azimuth sliders → yearly kWh and gain vs flat; system size
++ price → payback years; month picker → P(bad day)"*. Step 4a built the skeleton (`app/views/results.py`
+shows 4 fixed metrics from JSON). This step makes the page interactive. It is the practical answer for a
+household and the start of the M6 live demo.
+
+#### What it does (three sections, top to bottom)
+1. **Panels → energy.** Inputs: mounting (roof-mounted default / free-standing), tilt 0–90° (default 30),
+   azimuth 0–355° step 5 (default 180 = S; caption shows compass name). Metrics: yearly kWh, gain vs flat,
+   difference vs best orientation (from `orientation_summary.json` best for that mounting). Charts: tilt ×
+   azimuth map (JSON `grid_kwh` of that mounting) with "you" and "best" markers; monthly kWh bars (yours vs flat).
+2. **Money → payback.** Inputs: system size 1–7 kWp (step 0.5, default 5), system price 400–1200 €/kWp (step
+   20, default 860), tariff block (≤ 800 kWh/month 9.05/3.88 c default; > 800 15.43/7.28 c); expander
+   "Assumptions": discount rate (0–10 %, default 5), electricity price change per year (0–5 %, default 0);
+   degradation 0.5 %/yr and lifetime 25 yr stated. Metrics: cost, yearly savings (+ c/kWh), simple payback,
+   discounted payback, NPV, IRR, LCOE ("never" / "—" when ∞/None). Chart: cumulative discounted cash flow
+   (`payback.cash_flows`) with zero line and payback year. Caption: simple payback does not change with size.
+3. **Bad days.** Input: month (`st.select_slider` Jan–Dec, default Jan). Metrics: P(bad day), mean bad days
+   that month, range across the 19 years (min–max), your mean kWh that month. Chart: P(bad) per month bars,
+   chosen month highlighted. All from `probability_summary.json` `p_bad_by_month`.
+
+#### Implementation
+1. **`src/solar_gjilan/payback.py`** (backward compatible): add
+   `economics_for(inp, money, tilt, azimuth, mounting=MOUNTING, kwp=cfg.PEAK_KWP, **econ) -> Economics`:
+   kWh, € from `yearly` (computed for `cfg.PEAK_KWP`) × kwp / `cfg.PEAK_KWP` (docstring: P linear in P_peak
+   ⇒ kWh, S, C ∝ kWp ⇒ T = C/S independent of size); extra kwargs passed to `Economics` (cost_per_kwp,
+   discount, escalation).
+2. **`src/solar_gjilan/plots.py`**: "app" section, 4 small functions returning `Figure`, palette + `apply_style`:
+   `app_orientation_map(grid, tilts, azimuths, you, best)`, `app_monthly(kwh, flat, month=None)`,
+   `app_cash_flow(flows, payback_year)`, `app_bad_days(p_bad, month)`.
+3. **`app/common.py`**: `@st.cache_resource(show_spinner="Loading 19 years of hourly data …")
+   sweep_inputs(tariff)` → `payback.value_inputs(clean.load_hourly(), clean.load_daily(), day, night)`
+   (tariff from `cfg.TARIFF_*`); hint + `st.stop()` if `data/processed/hourly_2005_2023.csv` missing;
+   `show(fig)` = `st.pyplot(fig)` + `plt.close(fig)`; `COMPASS` name helper (16-point, from azimuth).
+4. **`app/views/results.py`**: rewrite as the three sections above, `st.columns` for inputs/metrics/charts.
+   Calls only `payback.economics_for`, `payback.measures`, `payback.cash_flows`, `optimize.monthly_kwh`,
+   `plots.app_*`, `load_summary`.
+5. **Tests**
+   - `tests/test_payback.py`: `economics_for` at 5 kWp equals `yearly` values; at 2.5 / 7 kWp kWh and € scale
+     linearly and `simple_payback` is unchanged (fixture data).
+   - `tests/test_app.py` (skip if processed hourly CSV missing, timeout 60 s): defaults reproduce
+     `payback_summary.json` base (6,493 kWh, 6.9 yr simple, 8.8 discounted); tilt slider → 0 gives gain 0.0 %;
+     kWp slider → 7 leaves simple payback unchanged; month select → July shows 2 %; no exception. Math page
+     test kept.
+6. **Docs:** ROADMAP (tick Page 1 box, decision-log row L1–L5), `docs/plans/M4_PLAN.md` step 4b section
+   (this plan + as built), CLAUDE.md status/architecture, README unchanged (command exists).
+
+#### Decisions (L1–L5)
+- **L1** Live computation with cached sweep inputs (exact), not grid interpolation.
+- **L2** "Price" = system price €/kWp and tariff block; discount and price change in an expander.
+- **L3** Size scaling in `payback.economics_for` (package, tested), not in the app.
+- **L4** Defaults = payback base case (roof-mounted, 5 kWp, 30° S, €860/kWp, ≤ 800 block, 5 %).
+- **L5** Charts as `plots.app_*` matplotlib functions (same palette as report/slides).
+
+#### Verification
+- `uv run pytest` all pass; `uvx basedpyright --pythonpath .venv/bin/python` 0 errors.
+- Start app headless on localhost, health 200; AppTest covers widget changes.
+- `data/processed/` and `reports/figures/` untouched (no figure regeneration needed).
+- Propose commit groups as text (no git).
+
+#### As built (differences from the plan)
+- Tariff block radio sits in section 1 (it selects the cached inputs used by both sections).
+- Section 1 energy numbers and the monthly chart are for 5 kWp (the size slider only changes money), so
+  the app never scales kWh itself; the bad-day section shows the 5 kWp kWh of the chosen month.
+- "Flat panels" in the monthly chart is a grey dashed reference line, not a series colour; map legend
+  moved below the plot (it hid the "S" label); radius ticks replaced by the colorbar text "center flat,
+  edge vertical".
+- Tests: `test_economics_for_scales_with_size` (fixtures); app tests check the defaults against
+  `payback_summary.json`, tilt 0 → +0.0 % vs flat, 7 kWp → same simple payback, July → 2 %.
+  128 tests pass, basedpyright 0 errors; `data/processed/` and `reports/figures/` untouched.
+
+### Step 4c — App Page 2: Math (one interactive section per course topic)
+
+**Plan v3, after 3 read-analyze-improve rounds.**
+
+Review log:
+- **v1 → v2:** v1 showed static figures and numbers from the JSON summaries in 7 stacked sections. The
+  roadmap asks for formula → slider → *live* plot → interpretation, and almost all of this math is cheap
+  (sun formulas, H0, integration rules: milliseconds), so compute live with the package functions. A
+  7-section page is long for a demo → `st.tabs` (one tab per topic), each tab an `st.fragment` so a slider
+  only re-runs its own tab. Formulas with `st.latex`. Figures in `plots.py` (`math_*`), as in step 4b.
+- **v2 → v3 (edge cases, measured read-only):** Newton from t₀ = 12 raises `RuntimeError` (f′ = 0 at noon),
+  from t₀ = 11.5 it converges to −28.44 h (cos is periodic: wrong root) → slider 0.5–11.5, warning when the
+  root is outside 0–12 h, plus a "start at noon" note (teaching point). Simpson needs an even n → slider
+  step 2. Over the whole day the integrand is 0 at both ends, so Riemann = trapezoid there → interval
+  option "sunrise → noon" where orders 1 / 2 / 4 appear (`energy.h0_study` docstring). The regression
+  dataset takes 5.3 s (`model.daily_dataset`) → `st.cache_resource` + spinner, loaded only by that tab's
+  fragment. SSE(b) curve is math → new package function.
+- **v3 check:** numbers against the sanity list (sunrise 21 Jun 4.44 h, noon 71.0° / 24.1°, Newton 3–4
+  iterations, best tilt 30°, simple regression test R² 0.49); optimization tab uses the M3 25 °C E(β)
+  (`optimize_summary.json`) and the free-standing E(β, γ) grid (`orientation_summary.json`), both labelled;
+  one y-axis per panel (dataviz rule), legends for ≥ 2 series.
+
+#### Context
+ROADMAP M4 app, box 3: *"Page 2 — Math: one section per course topic, each formula (`st.latex`) → slider →
+live plot → one-line interpretation, labelled with syllabus week"* with 7 topics. Step 4a left 7
+placeholders in `app/views/math.py`. This page doubles as study material for the written test and as the
+math part of the M6 live demo.
+
+#### The 7 tabs (formula → slider(s) → plot → interpretation; package functions used)
+1. **Derivatives** (weeks 4–5, M1). sin α = sin φ sin δ + cos φ cos δ cos h, chain rule dα/dt. Sliders: day
+   of year (default 172), solar time t. Plot α(t) with the tangent at t. Metric dα/dt (°/h). Line: "rising
+   x °/h; 0 at solar noon = maximum". `sun.elevation_formula`, `sun.elevation_rate`.
+2. **Numerical differences** (weeks 4–5, M1). Forward / central formulas, O(Δt) vs O(Δt²). Sliders: Δt
+   1–60 min, t. Left: zoom with forward and central secants vs tangent; right: log-log max error vs Δt
+   (`derivatives.step_error_study` with the chosen Δt added) and slopes (`convergence_order`). Line: "halving
+   Δt halves the forward error, quarters the central error".
+3. **Newton's method** (week 6, M1). t_{k+1} = t_k − f(t_k)/f′(t_k), f = sin α − sin α₀. Sliders: t₀
+   0.5–11.5 h, day; radio geometric / apparent (α₀ = −0.833°). Plot f(t) with the tangent steps; table k,
+   t_k, error (`sun.newton_table`); exact `sun.sunrise_exact`. Warning if the root is outside 0–12 h.
+4. **Antiderivative / FTC** (weeks 8–9, M2). H0 = ∫ I0 sin α dt closed form. Slider: day. Plot g0(t) with
+   the shaded area; metrics exact (`energy.h0_exact`) vs `scipy.integrate.quad`; day length. Line: summer
+   vs winter energy ratio.
+5. **Trapezoid vs Simpson** (weeks 8–9, M2). Rules + error orders. Slider n = 2–64 (step 2), radio interval
+   (whole day / sunrise → noon), day. Left: curve with trapezoids or Simpson parabolas for the chosen n;
+   right: log-log errors of Riemann / trapezoid / Simpson (`energy.rule_errors`, `energy.orders`) with the
+   chosen n marked.
+6. **Optimization** (weeks 6–7 + weeks 4–6 partial derivatives, M3/M4). E(β) = A cos β + B sin β + C,
+   E′(β*) = 0, E″ < 0; ∇E, Hessian. Slider β → left: E(β) (`optimize_summary` grid) + closed form + tangent;
+   right: E′(β) (`optimize.derivatives`) crossing 0 at 30°. Second part: sliders β, γ → contour of E(β, γ)
+   with gradient arrows (`orientation.grid_partials` on the JSON grid) and the chosen point; metrics
+   ∂E/∂β, ∂E/∂γ. Line: "gradient points to the optimum (30°, S)".
+7. **Regression + probability** (first-lecture topics, M3). (a) y = a + b x, SSE(b) with a = ȳ − b x̄. Slider b
+   → scatter daily kWh vs ERA5 cloud cover (train 2005–2022) with the line; right: SSE(b) parabola, minimum
+   at b* = cov/var (`model.simple_regression`). (b) Beta distribution: radio season, slider threshold
+   10–60 % → histogram of clearness ratio r with the beta pdf (`probability.beta_fit`), P(bad) empirical vs
+   beta CDF. Data: `model.daily_dataset` + `probability.calibrate` (cached).
+
+#### Implementation
+1. **Package (small, tested):**
+   - `model.sse_curve(x, y, slopes) -> np.ndarray`: SSE(b) with the best intercept for each b
+     (docstring: parabola in b, minimum where dSSE/db = 0 ⇒ b* = cov/var).
+2. **`plots.py`** "app math" section, each returns `Figure`, palette + `apply_style`, computes through the
+   package: `math_elevation(n, t)`, `math_differences(n, t, dt_min)`, `math_newton(n, table, alpha0)`,
+   `math_ftc(n)`, `math_rules(n, intervals, half_day)`, `math_tilt(tilts, kwh, abc, beta)`,
+   `math_gradient(grid, tilts, azimuths, point)`, `math_regression(x, y, slope)`, `math_beta(r, fit,
+   threshold)`.
+3. **`app/common.py`:** `daily_dataset()` = `st.cache_resource` of `probability.calibrate(model.daily_dataset())`
+   with spinner + missing-file hint; `day_label(n)` (day of year → "21 Jun").
+4. **`app/views/math.py`:** keep `SECTIONS` (title, week, milestone); `st.tabs` with short labels; one
+   `@st.fragment` function per tab: caption (week · milestone), `st.latex`, sliders (unique keys),
+   figure via `common.show`, metrics/table, one-line interpretation (`st.success`) with live numbers.
+5. **Tests:** `tests/test_model.py` `sse_curve` (minimum at `simple_regression` slope, values = direct
+   SSE). `tests/test_app.py`: Math page runs, 7 tabs, Newton default root 4.44 h (21 Jun) in table, set
+   t₀ 11.5 → warning shown, n slider changes run, no exception.
+6. **Docs:** ROADMAP (tick Page 2 box + 7 sub-boxes, decision-log row M-decisions N1–N5), M4_PLAN step 4c
+   (plan + as built), CLAUDE.md status/architecture.
+
+#### Decisions (N1–N5)
+- **N1** Live computation via package functions; only the 2-D grid and E(β) come from JSON (60 s / 20 s jobs).
+- **N2** Tabs + one fragment per tab (fast reruns, presentation friendly).
+- **N3** Edge cases shown, not hidden (Newton wrong root / no start at noon; Riemann = trapezoid over whole day).
+- **N4** Figures in `plots.math_*`; new math only in the package (`model.sse_curve`).
+- **N5** Regression feature = cloud cover only (no radiation: leakage rule), train years 2005–2022.
+
+#### Verification
+- `uv run pytest` all pass; basedpyright 0 errors; app health 200 on localhost.
+- Render each `math_*` figure once to PNG in the scratchpad and look at it (labels, overlaps).
+- `data/processed/`, `reports/figures/` untouched. Propose commit groups as text.
+
+#### As built (differences from the plan)
+- Figures rendered once and checked: Newton labels near the root are thinned out, the FTC plot shows
+  −600 … 1450 W/m² (night part only as context), the rules legend got head room.
+- Numerical differences: Δt is a `select_slider` (1, 2, 5, … 60 min); default t = 10.5 h, where the
+  curvature makes the secants visibly different.
+- Optimization metric names the closed-form β* = atan(B/A) (29.5°) next to the Brent optimum (30.0°).
+- Beta tab: beta CDF via `scipy.stats.beta.cdf`, fits cached per season (`common.beta_fit_season`).
+- Tests: `test_sse_curve_is_parabola_with_minimum_at_least_squares_slope`; app: 7 tabs, Newton 4.4408 h on
+  21 June, t₀ 11.5 → warning, dα/dt = 0 at noon, other widgets run. 130 tests pass, basedpyright 0 errors,
+  `data/processed/` and `reports/figures/` untouched.
+
+## Step 5 (optional) — Taylor approximation of power near noon
+
+**Plan v3, after 3 read-analyze-improve rounds.**
+
+Review log:
+- **v1 → v2:** v1 fitted a parabola (`np.polyfit`) to measured PVGIS hourly power around noon. Wrong tool: (1)
+  only ~5 HH:10 samples within ±2 h, (2) clouds break smoothness, (3) a least-squares fit is not a Taylor
+  polynomial (Taylor uses the derivatives at one point). → Use the smooth clear-sky power (`power.clearsky`,
+  same model as M2/M3) on a fine grid, derivatives at solar noon by central differences, plus an exact
+  analytic case (beam on a south panel, no atmosphere: cos θ = a + b cos h) where the Taylor series of cos
+  and its remainder bound are known (course math).
+- **v2 → v3 (read-only prototype, 5 kWp, 35° S, 25 °C):** expansion point = solar noon from `sun.to_clock`
+  (21 Jun 12.59 h CEST, 21 Dec 11.53 h CET); P′(noon) = 2 W/h vs P₀ = 4,192 W and argmax within 1 min, so noon
+  is the maximum and odd terms are ~0 (south-facing ⇒ almost symmetric). June: P″ = −296 W/h², error < 1 %
+  within ±2.5 h, < 5 % within ±3.7 h. Area under the Taylor parabola = 29.7 vs 32.7 kWh (91 %); December
+  99 %. Real curvature is larger than the cos model (June −0.071 vs −0.065 per h², Dec −0.113 vs −0.073):
+  air mass grows away from noon, so the atmosphere bends the curve more → explained, not hidden.
+- **v3 check:** P″ is stable across grid steps (10 s … 5 min all −296.4 W/h²), so `np.gradient` twice is
+  fine (same as `optimize.derivatives`). One clear day takes 49 ms → the app can compute live. Earlier
+  figures must stay byte-identical (`make_figures.py` regenerates all): compare md5 before/after.
+
+### Context
+ROADMAP M4 still lists *"(Optional) Taylor approximation of power near noon"*. Taylor expansion is a course
+learning outcome; M4 step 2 used it in 2-D for installation errors. This step applies the 1-D Taylor
+polynomial to the daily power curve: how well does a parabola describe power around midday, how far does
+it hold, and what does it give for daily energy.
+
+### What it is (study notes, = module docstring)
+1. **Taylor polynomial** around solar noon (s = solar time − 12 h):
+   P(s) ≈ P(0) + P′(0)s + ½P″(0)s² (+ P‴/6 s³ + P⁗/24 s⁴). P′(0) ≈ 0 at the maximum, P″(0) < 0 (concave).
+2. **Exact case, no atmosphere:** beam on a south panel of tilt β: cos θ = a + b cos h, a = sin δ sin(φ−β),
+   b = cos δ cos(φ−β), h = 15°·s. cos h = 1 − h²/2! + h⁴/4! − …; alternating series ⇒ remainder after the
+   h² term ≤ h⁴/24 (after h⁴: ≤ h⁶/720), Lagrange form R = cos(ξ)·h⁴/4!.
+3. **Real clear sky:** P″ from central differences on a 30 s grid; error vs |s| gives the validity window.
+4. **Integral of the parabola:** P(s) = P₀ − ½|P″|s² is ≥ 0 for |s| ≤ s₀ = √(2P₀/|P″|); ∫ = (4/3)·P₀·s₀
+   (antiderivative of a polynomial) → a one-line daily-energy estimate, compared with the true area.
+
+### Implementation
+1. **New `src/solar_gjilan/taylor.py`** (docstring = study notes):
+   - `noon_clock_hours(date) -> float` (`sun.to_clock(12, [date])`, hours since local midnight).
+   - `clear_day(date, tilt=cfg.REF_TILT, step_s=30) -> (s, p)` (`energy.clearsky_day`, shifted to solar noon).
+   - `noon_derivatives(s, p) -> dict(p0, p1, p2, p4)` (`np.gradient`, interpolated at s = 0).
+   - `taylor_poly(s, d, order=2)`; `validity_window(s, p, approx, tol) -> float` (largest |s| before rel.
+     error > tol, relative to P₀).
+   - `parabola_energy(p0, p2) -> dict(s0, kwh)` (4/3·P₀·s₀).
+   - `cos_coefficients(n, tilt) -> (a, b)`; `cos_taylor(h, order)`; `cos_remainder_bound(h, order)`.
+   - `year_ratio(tilt, step_s=300)`: parabola kWh / true clear-sky kWh for each day of 2023 (≈ 7 s).
+   - `build_summary()` → `data/processed/taylor_summary.json` (21 Mar, 21 Jun, 21 Dec: P₀, P′, P″, P⁗,
+     windows 1 % / 5 %, parabola vs true kWh, cos-model curvature, max errors orders 2/4 within ±3 h, year
+     ratio min/mean/max); `main()` CLI.
+2. **`plots.taylor_noon(summary, frames)` → `fig22_taylor_noon.png`**: (a) 21 Jun clear-sky P with the
+   order-2 Taylor parabola and the 1 % / 5 % windows; (b) relative error vs |s| (log y) for the 3 dates +
+   cos model orders 2/4 with the remainder bound; (c) parabola/true daily kWh over the year. Wired in
+   `scripts/make_figures.py`.
+3. **Notebook `04_temperature_azimuth_payback.ipynb` Part D § 25–29** (formula → code → result →
+   interpretation, week labels: week 6 linear approximation / learning outcome Taylor expansion, weeks 4–6
+   derivatives, weeks 8–9 integrals): 25 Taylor of cos (exact case, remainder bound); 26 derivatives at noon
+   on the clear-sky curve; 27 how far the parabola holds (windows, fig22); 28 parabola integral vs true kWh;
+   29 limitations (clear sky only, 25 °C, isotropic, south-facing; atmosphere explains extra curvature).
+   Kernel stays `solar_energy_potential_in_gjilan`; execute with nbconvert.
+4. **App Math page:** 8th tab "Taylor": day slider, order radio (2 / 4), window slider ±1–6 h → clear-sky
+   curve + Taylor polynomial (`plots.math_taylor`), metrics P₀, P″, 1 % window, parabola kWh vs true.
+5. **Tests `tests/test_taylor.py`** (offline): synthetic p = a + b cos(πs/12) → `noon_derivatives` gives
+   p1 ≈ 0, p2 = −b(π/12)²; `parabola_energy` = `scipy.integrate.quad` of the parabola; cos remainder bound
+   ≥ actual error; real 21 Jun clear sky: |P′| < 0.01·P₀ per h, 1 % window 2.3–2.7 h, parabola/true 0.88–0.94.
+   `tests/test_app.py`: 8 tabs, Taylor tab runs.
+6. **Docs:** ROADMAP (tick optional box, decision-log row P1–P4), M4_PLAN step 5, CLAUDE.md (status, command
+   `uv run python -m solar_gjilan.taylor`, architecture, sanity values), README usage line.
+
+### Decisions (P1–P4)
+- **P1** Clear-sky model curve (smooth), not measured hourly data; expansion point = solar noon.
+- **P2** Exact analytic case (cos model) shown next to the real curve; the curvature difference is explained
+  by air mass.
+- **P3** Own module `taylor.py` + `taylor_summary.json` (pattern of M4 steps 1–3); power at 25 °C, 35° S
+  (reference panel of M2), 5 kWp.
+- **P4** App tab computed live (49 ms per day).
+
+### Verification
+- `uv run python -m solar_gjilan.taylor`; `uv run python scripts/make_figures.py` (fig01–21 md5 unchanged,
+  fig22 new, looked at); notebook executes; `uv run pytest`; basedpyright 0 errors; app health 200.
+- Propose commit groups as text.
+
+### As built (differences from the plan)
+- Grid 60 s, not 30 s: P″ is the same from 10 s to 5 min, but P⁗ from four repeated differences is round-off
+  noise at 10 s (−42 vs +25 W/h⁴) and stable from 30 s on.
+- Found while building: in December the order-4 polynomial holds a *shorter* 1 % window than order 2 (±3.35
+  vs ±3.88 h). Power drops to 0 with a kink at sunset 4.3 h after noon, which no polynomial follows; this is
+  explained in the docstring, notebook § 27 and the app tab.
+- Results: 21 Mar / 21 Jun / 21 Dec P″ −349 / −296 / −367 W/h²; 1 % window (order 2) ±2.45 / ±2.51 / ±3.88 h;
+  parabola 93.5 / 90.9 / 99.2 % of the clear-sky kWh; over 2023 90.5–99.7 % (mean 94.3 %).
+- Notebook 04 Part D § 25–30 (incl. one-line answers); Math page tab 8 "Taylor" (day, order 2/4, window).
+- `tests/test_taylor.py` (5 tests); app tests: 8 tabs, Taylor widgets. 135 tests pass, basedpyright 0 errors;
+  fig01–21 byte-identical (md5), fig22 new.

@@ -6,7 +6,40 @@ Course project for *Mathematics for Machine Learning* (MSc Control Systems and A
 
 Main question: **how much electricity would solar panels produce on a house in Gjilan (42.46° N, 21.47° E), and how should they be installed to produce the most?**
 
-The course math (trigonometry, derivatives, Newton's method, numerical integration, optimization, least squares, probability) is applied to 19 years of real hourly data using pvlib, NumPy, SciPy and scikit-learn.
+## Abstract
+
+<!-- abstract:start (copy of the abstract in reports/report.md; tests/test_report.py keeps them equal) -->
+This project estimated how much electricity a rooftop solar system would produce in Gjilan,
+Kosovo (42.46° N, 21.47° E), and how it should be installed, using 19 years (2005–2023) of hourly
+satellite radiation from the EU's PVGIS service and ERA5 weather from Open-Meteo. The course
+mathematics was applied step by step in Python. Trigonometric functions gave the sun's position
+for every hour, Newton's method the sunrise, and derivatives and their numerical approximations
+how fast the sun and the power change. A dot product turned horizontal radiation into radiation
+on a tilted panel, and numerical integration (trapezoid and Simpson, tested against an exact
+integral from the Fundamental Theorem) turned power into energy. A 5 kWp system at 35° was
+estimated at 6,977 kWh per year at 25 °C, 6.5 % above the official PVGIS estimate; a cell
+temperature model (a rational function of wind) brought this to 6,700 kWh and the gap to 2.2 %.
+Maximising the yearly energy, first over the tilt and then over tilt and direction with
+gradient and Hessian, gave 30° facing south, 10.4 % more than a flat panel, with a flat top: any
+south roof between 22° and 40° lost less than 1 %. Least squares on weather features predicted
+daily energy with R² 0.83 on an unseen year, and 21 % of days were "bad" (below 30 % of a clear
+day), almost all in winter and in streaks that a Markov chain describes. A geometric series gave
+the economics: a 5 kWp roof system paid for itself in 6.85 years (8.79 years discounted at 5 %),
+with a net present value of €4,135 over 25 years.
+<!-- abstract:end -->
+
+Full report: [reports/report.pdf](reports/report.pdf) (source `reports/report.md`).
+
+## Answer for a household (5 kWp, roof-mounted, south, 30°)
+
+| Question | Answer |
+|---|---|
+| Yearly energy | about 6,500 kWh (6,493; 6,700 free-standing at 35°) |
+| Best orientation | 30° tilt, facing south; 22°–40° costs < 1 %; SE/SW −4 %; east/west −11 to −15 % |
+| Gain vs a flat panel | +10.4 % |
+| Value of the energy | 9.66 c/kWh (KESCO day/night tariff), €627 per year |
+| Payback | 6.85 years (8.79 discounted at 5 %); NPV €4,135, IRR 13.6 % over 25 years |
+| Bad days (< 30 % of a clear day) | 21 % of days: 47 % in January, 45 % in December, 2 % in July |
 
 ## Data
 
@@ -15,16 +48,18 @@ The course math (trigonometry, derivatives, Newton's method, numerical integrati
 | [PVGIS-SARAH3](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en) (EU JRC) | hourly beam/diffuse irradiance, sun height, modelled PV power (5 kWp, 14 % loss), flat and 35° tilt; official PVcalc estimate | 2005–2023 |
 | [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api) ERA5 | hourly temperature, humidity, cloud cover, wind, radiation | 2005–2023 |
 
-166,536 hourly rows per source; no missing rows, no NaNs, but 437 daylight hours (438 with the pvlib elevation used in cleaning) where PVGIS stores missing satellite data as 0 (handled in cleaning; see [data/README.md](data/README.md#known-issues)). Raw data is about 25 MB in `data/raw/`. File roles, columns and units: [data/README.md](data/README.md).
+166,536 hourly rows per source; no missing rows, no NaNs, but 437 daylight hours (438 with the pvlib elevation used in cleaning) where PVGIS stores missing satellite data as 0 (handled in cleaning; see [data/README.md](data/README.md#known-issues)). Raw data is about 25 MB in `data/raw/`. File roles, columns and units: [data/README.md](data/README.md). PVGIS output is satellite-modelled, not metered.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/).
+Requires [uv](https://docs.astral.sh/uv/) (Python 3.13 is pinned and installed by uv).
 
 ```bash
-uv sync                                   # Python 3.13 venv + dependencies
+uv sync                                   # .venv + dependencies (incl. dev: pytest, pandoc, typst)
 uv run python -m solar_gjilan.download    # download data once (~1 min); later runs use the cache
 ```
+
+`--force` re-downloads; `--only pvgis` or `--only openmeteo` downloads a single source. This is the only step that needs the network.
 
 Register the project venv as a Jupyter kernel (once per machine). Notebooks name this kernel in their metadata, so editors (JupyterLab, VS Code, Neovim/molten) pick it automatically:
 
@@ -32,46 +67,84 @@ Register the project venv as a Jupyter kernel (once per machine). Notebooks name
 uv run python -m ipykernel install --user --name solar_energy_potential_in_gjilan
 ```
 
-`--force` re-downloads; `--only pvgis` or `--only openmeteo` downloads a single source.
+## Reproduce everything (offline)
 
-## Usage
+Run in this order from the project root. Each step reads only the cached data and the files written by the steps above it.
 
 ```bash
-uv run python -m solar_gjilan.clean       # build data/processed/ (offline)
-uv run python -m solar_gjilan.energy      # M2: own POA, power, kWh vs PVGIS → data/processed/energy_summary.json
-uv run python -m solar_gjilan.optimize    # M3: optimal tilt → data/processed/optimize_summary.json
-uv run python -m solar_gjilan.temperature # M4: temperature derating → data/processed/temperature_summary.json
-uv run python -m solar_gjilan.orientation # M4: best tilt + azimuth → data/processed/orientation_summary.json
-uv run python -m solar_gjilan.payback     # M4: payback, NPV, IRR → data/processed/payback_summary.json
-uv run python -m solar_gjilan.model       # M3: daily kWh from weather (regression) → model_summary.json
-uv run python -m solar_gjilan.probability # M3: bad days, Markov chain, streaks → probability_summary.json
-uv run python scripts/make_figures.py     # regenerate reports/figures/*.png (fig01–fig20)
-uv run jupyter lab                        # open notebooks/
-uv run pytest                             # tests (offline)
+# 1. clean data → data/processed/{hourly,daily}_2005_2023.csv, quality_report.json   (needed by every later step)
+uv run python -m solar_gjilan.clean
+
+# 2. results → data/processed/<name>_summary.json   (needed by the app, the report tests and the report text)
+uv run python -m solar_gjilan.energy        # own POA, power, kWh vs PVGIS         → energy_summary.json
+uv run python -m solar_gjilan.optimize      # optimal tilt                          → optimize_summary.json
+uv run python -m solar_gjilan.model         # daily kWh from weather (regression)   → model_summary.json
+uv run python -m solar_gjilan.probability   # bad days, Markov chain, streaks       → probability_summary.json
+uv run python -m solar_gjilan.temperature   # temperature derating                  → temperature_summary.json
+uv run python -m solar_gjilan.orientation   # best tilt + azimuth (~60 s)           → orientation_summary.json
+uv run python -m solar_gjilan.payback       # payback, NPV, IRR, LCOE (~5 s)        → payback_summary.json
+uv run python -m solar_gjilan.taylor        # Taylor approximation near noon (~8 s) → taylor_summary.json
+
+# 3. figures → reports/figures/fig01–fig22.png (computed from data/processed/, not from the JSON files)
+uv run python scripts/make_figures.py
+
+# 4. notebooks (re-run top to bottom, outputs saved in place; run guide: notebooks/README.md)
+for nb in notebooks/0*.ipynb; do uv run jupyter nbconvert --to notebook --execute --inplace "$nb"; done
+
+# 5. report → reports/report.pdf (pandoc → Typst, ~5 s; uses reports/figures/)
+uv run python scripts/build_report.py
+```
+
+Where each figure is used:
+
+| Figures | Topic | Notebook |
+|---|---|---|
+| fig01–fig03 | first look at the data | `00_first_look` |
+| fig04–fig09 | sun position, Newton sunrise, derivatives, data quality | `01_sun_geometry_and_cleaning` |
+| fig10–fig13 | dot product, tilted irradiance, integration error, yearly energy | `02_power_and_integrals` |
+| fig14–fig18 | optimal tilt, regression, clear-sky reference, bad days | `03_optimization_regression_probability` |
+| fig19–fig22 | temperature, orientation, payback, Taylor near noon | `04_temperature_azimuth_payback` |
+
+## Interactive app
+
+```bash
+PYTHONPATH=src uv run streamlit run app/Home.py   # http://localhost:8501, needs the JSON summaries from step 2
+```
+
+Two pages: **Results** (mounting, tilt, azimuth, tariff, cost → yearly kWh, payback, NPV, IRR, bad-day probability) and **Math** (8 tabs, one per course topic, each with a "Step by step" derivation using the slider's numbers). `PYTHONPATH=src` makes edits in `src/solar_gjilan` reload without a restart.
+
+## Tests and type check
+
+```bash
+uv run pytest                                    # all tests, offline (~1–2 min; the app tests take ~35 s)
 uvx basedpyright --pythonpath .venv/bin/python   # type check (0 errors)
 ```
 
-Slides (Marp markdown):
+`tests/test_report.py` checks the numbers quoted in `reports/report.md` (and this abstract) against the JSON summaries: if a result moves, update the text and rebuild the report.
+
+## Slides (Marp)
 
 ```bash
-npx @marp-team/marp-cli --no-stdin reports/slides/hw1_idea.md --html -o reports/slides/hw1_idea.html
-CHROME_PATH=/usr/bin/brave npx @marp-team/marp-cli --no-stdin reports/slides/hw1_idea.md --pdf --allow-local-files   # needs a Chromium-based browser
-npx @marp-team/marp-cli --no-stdin reports/slides/hw2_v1.md --html -o reports/slides/hw2_v1.html
-npx @marp-team/marp-cli --no-stdin reports/slides/hw3_v2.md --html -o reports/slides/hw3_v2.html
+npx @marp-team/marp-cli --no-stdin reports/slides/hw4_v3.md --html -o reports/slides/hw4_v3.html
+CHROME_PATH=/usr/bin/brave npx @marp-team/marp-cli --no-stdin reports/slides/hw4_v3.md --pdf --allow-local-files   # needs a Chromium-based browser
 ```
+
+Same for `hw1_idea`, `hw2_v1` and `hw3_v2`.
 
 ## Layout
 
 ```
-src/solar_gjilan/   config, download, data, sun, clean, derivatives, power, energy, optimize, model, probability, temperature, orientation, payback, plots
-scripts/            figure generation
-notebooks/          narrative notebooks, one per milestone
+src/solar_gjilan/   config, download, data, sun, clean, derivatives, power, energy, optimize, model, probability, temperature, orientation, payback, taylor, plots
+app/                Streamlit app: Results page, Math page (8 tabs with step-by-step math)
+scripts/            figure generation, report build
+notebooks/          narrative notebooks, one per milestone (run guide + syllabus coverage map in notebooks/README.md)
 tests/              pytest, small fixtures from real data
 data/raw/           cached downloads, one folder per source (CSV + .meta.json)
-reports/            figures, slides, report
+data/processed/     cleaned tables and *_summary.json results
+reports/            report (report.md → report.pdf), figures, slides
 docs/               project context, roadmap, milestone plans
 ```
 
 ## Status
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). M0 (setup, data, first plots, idea slides) and M1 (sun geometry, Newton sunrise/sunset, derivatives, cleaned data in `data/processed/`, notebook `01_sun_geometry_and_cleaning`, HW2 slides) are done. M2 (panel power via the dot product, isotropic transposition, numerical integration; own estimate 6,977 kWh/yr for 5 kWp at 35° vs PVGIS 6,554, notebook `02_power_and_integrals`, HW3 slides) is done. M3 (best tilt 30° = 6,996 kWh/yr, +10.4 % vs flat; daily kWh from weather R² 0.83; 21 % bad days, 47 % in January, winter streaks up to 14 days; notebook `03_optimization_regression_probability`, HW4 slides) is done. M4 step 1 (temperature derating, Faiman model: 6,700 kWh/yr free-standing, −4.0 %; 6,478 on a roof, −7.1 %; now +2.2 % vs PVGIS; notebook `04_temperature_azimuth_payback`) is done. M4 step 2 (azimuth: best 30° facing south; SE/SW roofs −4 %, east/west −11 to −15 %, north −20 to −33 %; notebook 04 Part B) is done. M4 step 3 (payback: 9.66 c/kWh with the day/night tariff, 5 kWp on a south roof pays back in 6.9 years, 8.8 discounted at 5 %; NPV €4,135, IRR 13.6 %; notebook 04 Part C) is done. Next: two-page Streamlit app.
+See [docs/ROADMAP.md](docs/ROADMAP.md). M0–M5 are done: data and sun geometry, power and integrals, optimization, regression and probability, the approved extras (temperature, azimuth, payback, Taylor near noon, two-page app), cleaned and labelled notebooks, and the final report. Next: M6 presentation, run as an interactive page in the app, with Marp PDF slides as backup.

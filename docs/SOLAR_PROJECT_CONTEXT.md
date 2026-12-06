@@ -9,7 +9,7 @@
 - **Student:** Gazmend Halili (goes by Gazi). Master's student in **Control Systems and AI** at Public University "Kadri Zeka", Gjilan, Kosovo. Background: BSc Computer Science, backend developer (Python, FastAPI). Uses **Linux** daily.
 - **Course:** *Mathematics for Machine Learning* (Matematika për mësimin e makinave), Master level, mandatory, 6 ECTS. Professor: Dr. Sc. Ekrem Alimi.
 - **Professor's main requirement:** the project must show the math being **used in practice on real data in Python**, not theory and not equations solved on paper.
-- **Project status:** idea chosen (solar energy in Gjilan). No code written yet. Next deliverable is HW1, the idea presentation.
+- **Project status:** see `docs/ROADMAP.md` and the status line in `CLAUDE.md` (as of 2026-12-06: M0–M5 done, incl. the two-page Streamlit app with step-by-step math in every Math tab; M5 notebooks, report, abstract and README done; next the presentation M6: interactive Streamlit presentation + Marp PDF backup). This file is the original background brief.
 
 ---
 
@@ -94,17 +94,29 @@ Alternatives:
 
 Shorter: **Sa energji mund të prodhojnë panelet diellore në Gjilan? Një analizë matematikore në Python**
 
-### Abstract (English)
-> This project estimates how much electricity a residential solar panel system would produce in Gjilan, Kosovo, and how it should be installed to produce the most energy. Using hourly solar radiation data from the EU's PVGIS service and weather data from Open-Meteo, the project applies the mathematics of the course to a real engineering problem in Python.
->
-> Trigonometric functions are used to calculate the sun's position over Gjilan for every hour of the year, and Newton's method to find sunrise and sunset times. Power output is computed from the angle between the sunlight and the panel, and daily and yearly energy production (kWh) is obtained through numerical integration, comparing the trapezoidal and Simpson's rules. Optimization is then used to find the panel tilt angle that maximizes yearly energy. Finally, a regression model predicts daily production from weather conditions, and probability analysis estimates how often low-production days occur.
->
-> The results are validated against PVGIS's own estimates and summarized as a practical answer for households considering solar energy in Gjilan.
+### Abstract (English, final, 2026-12-06)
+<!-- abstract:start (copy of the abstract in reports/report.md; tests/test_report.py keeps them equal) -->
+This project estimated how much electricity a rooftop solar system would produce in Gjilan,
+Kosovo (42.46° N, 21.47° E), and how it should be installed, using 19 years (2005–2023) of hourly
+satellite radiation from the EU's PVGIS service and ERA5 weather from Open-Meteo. The course
+mathematics was applied step by step in Python. Trigonometric functions gave the sun's position
+for every hour, Newton's method the sunrise, and derivatives and their numerical approximations
+how fast the sun and the power change. A dot product turned horizontal radiation into radiation
+on a tilted panel, and numerical integration (trapezoid and Simpson, tested against an exact
+integral from the Fundamental Theorem) turned power into energy. A 5 kWp system at 35° was
+estimated at 6,977 kWh per year at 25 °C, 6.5 % above the official PVGIS estimate; a cell
+temperature model (a rational function of wind) brought this to 6,700 kWh and the gap to 2.2 %.
+Maximising the yearly energy, first over the tilt and then over tilt and direction with
+gradient and Hessian, gave 30° facing south, 10.4 % more than a flat panel, with a flat top: any
+south roof between 22° and 40° lost less than 1 %. Least squares on weather features predicted
+daily energy with R² 0.83 on an unseen year, and 21 % of days were "bad" (below 30 % of a clear
+day), almost all in winter and in streaks that a Markov chain describes. A geometric series gave
+the economics: a 5 kWp roof system paid for itself in 6.85 years (8.79 years discounted at 5 %),
+with a net present value of €4,135 over 25 years.
+<!-- abstract:end -->
 
 ### Abstrakti (shqip, version i shkurtër)
-> Ky projekt vlerëson sa energji elektrike do të prodhonte një sistem panelesh diellore në një shtëpi në Gjilan dhe si duhet të instalohet për të prodhuar sa më shumë. Duke përdorur të dhëna orare të rrezatimit diellor nga PVGIS dhe të dhëna moti nga Open-Meteo, në Python zbatohen funksionet trigonometrike për pozitën e diellit, metoda e Njutonit për orën e lindjes dhe të perëndimit të diellit, integrimi numerik për energjinë ditore dhe vjetore (kWh) dhe optimizimi për këndin më të mirë të pjerrësisë së paneleve. Në fund, një model regresioni parashikon prodhimin ditor në bazë të kushteve të motit. Rezultatet krahasohen me vlerësimet zyrtare të PVGIS.
-
-When the project is finished, switch the abstract to past tense and add the real results (yearly kWh, optimal tilt).
+> Ky projekt vlerësoi sa energji elektrike do të prodhonte një sistem panelesh diellore në një shtëpi në Gjilan dhe si duhet të instalohet për të prodhuar sa më shumë, duke përdorur 19 vjet (2005–2023) të dhëna orare të rrezatimit diellor nga PVGIS dhe të dhëna moti nga Open-Meteo. Në Python u zbatuan funksionet trigonometrike për pozitën e diellit, metoda e Njutonit për lindjen e diellit, derivatet për ndryshimin e fuqisë, prodhimi skalar për rrezatimin mbi panelin e pjerrët dhe integrimi numerik (trapezi dhe Simpson) për energjinë ditore dhe vjetore. Një sistem 5 kWp në 35° u vlerësua në 6.700 kWh në vit (me efektin e temperaturës), 2,2 % mbi vlerësimin zyrtar të PVGIS. Optimizimi dha këndin më të mirë 30° me drejtim nga jugu, 10,4 % më shumë se një panel horizontal. Metoda e katrorëve më të vegjël parashikoi prodhimin ditor nga moti me R² 0,83, dhe 21 % e ditëve ishin "të këqija", kryesisht në dimër. Një sistem 5 kWp në çati do ta kthente investimin për 6,85 vjet (8,79 vjet me skontim 5 %).
 
 ### Main question
 **How much electricity would solar panels produce on a house in Gjilan, and how should they be installed to produce the most?**
@@ -176,7 +188,7 @@ One Streamlit app with two pages, run offline for the presentation:
 - **Results:** tilt and azimuth sliders → yearly kWh and gain vs flat; system size and price → payback years; month → probability of a bad day.
 - **Math:** one interactive section per course topic (derivatives and tangent line, numerical differences, Newton's method, antiderivative/FTC, trapezoid vs Simpson, optimization, regression, probability), each as formula → slider → live plot → interpretation. Doubles as revision for the written test.
 
-The app only calls the `solar_gjilan` package and `plots.py`. Per-homework presentations stay as Marp slides.
+The app only calls the `solar_gjilan` package and `plots.py`. Per-homework presentations stay as Marp slides. For M6 a third page, **Presentation**, carries the final talk (see below).
 
 ### Decisions (2026-10-31)
 - Language: English for code, notebook, report, slides.
@@ -189,7 +201,7 @@ The app only calls the `solar_gjilan` package and `plots.py`. Per-homework prese
 - Taylor / linear approximation of power near noon.
 
 ### Final (week 13) and presentation (weeks 14–15)
-Notebook + documentation (report) + slides, 10–15 minute talk built around the charts.
+Notebook + documentation (report) + presentation, 10–15 minute talk built around the charts. Decided 2026-12-06: the talk runs as an interactive presentation in the Streamlit app (third page, Presentation, step by step with Next/Back); Marp slides with the same steps, exported to PDF, are the backup if the app fails live and the copy to hand in.
 
 ---
 
