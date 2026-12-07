@@ -1,4 +1,4 @@
-"""Entry point of the two-page app: `PYTHONPATH=src uv run streamlit run app/Home.py` (from the project root;
+"""Entry point of the app (Results, Math, Presentation): `PYTHONPATH=src uv run streamlit run app/Home.py` (from the project root;
 PYTHONPATH=src lets Streamlit reload edited modules of the package, otherwise restart after changing src/)."""
 
 import streamlit as st
@@ -16,5 +16,6 @@ with st.sidebar:
 pages = [
     st.Page("views/results.py", title="Results", icon=":material/bar_chart:", default=True),
     st.Page("views/math.py", title="Math", icon=":material/functions:"),
+    st.Page("views/presentation.py", title="Presentation", icon=":material/co_present:"),
 ]
 st.navigation(pages).run()

@@ -110,3 +110,71 @@ def test_math_page_widgets() -> None:
     at.radio(key="t_order").set_value(4).run()
     at.slider(key="t_half").set_value(5.0).run()
     assert not at.exception
+
+
+def _presentation() -> AppTest:
+    at = _run().switch_page("views/presentation.py").run()
+    assert not at.exception
+    return at
+
+
+def test_presentation_walks_all_steps() -> None:
+    at = _presentation()
+    titles = []
+    for _ in range(12):
+        titles.append(at.title[0].value)
+        assert not at.exception
+        nxt = next(b for b in at.button if b.key == "p_next")
+        if nxt.disabled:
+            break
+        nxt.click().run()
+    assert len(titles) == 12 and len(set(titles)) == 12  # 12 distinct steps, Next disabled on the last
+    assert titles[0].startswith("How much electricity") and titles[-1] == "Thank you"
+    next(b for b in at.button if b.key == "p_back").click().run()
+    assert at.title[0].value == titles[-2]
+
+
+def test_presentation_live_steps() -> None:
+    base = json.loads((cfg.PROCESSED_DIR / "payback_summary.json").read_text())["base"]
+    at = _presentation()
+    at.selectbox(key="p_step").set_value(2).run()  # step 3: sun
+    assert _metrics(at)["Sun height at noon"] == "71.0°"
+    at.select_slider(key="p_day").set_value(355).run()
+    assert _metrics(at)["Sun height at noon"] == "24.1°"
+    at.selectbox(key="p_step").set_value(6).run()  # step 7: best tilt
+    at.slider(key="p_tilt").set_value(30).run()
+    assert _metrics(at)["Slope E′(β)"] in {"+0.0 kWh/°", "-0.0 kWh/°", "+0.1 kWh/°", "-0.1 kWh/°"}
+    at.selectbox(key="p_step").set_value(7).run()  # step 8: bad days
+    at.select_slider(key="p_month").set_value("Jan").run()
+    assert _metrics(at)["Chance of a bad day"] == "47 %"
+    at.selectbox(key="p_step").set_value(8).run()  # step 9: payback, default price = base case
+    m = _metrics(at)
+    assert m["Pays back in"] == f"{base['simple_years']:.1f} years"
+    assert m["Saved per year"] == f"€{base['savings_eur']:,.0f}"
+    assert not at.exception
+
+
+def test_rehearsal_helpers() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("app_common", cfg.ROOT / "app" / "common.py")
+    assert spec is not None and spec.loader is not None
+    common = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(common)
+    mmss, rehearsal_times = common.mmss, common.rehearsal_times
+
+    assert (mmss(0), mmss(75), mmss(-12.4), mmss(720)) == ("0:00", "1:15", "-0:12", "12:00")
+    # steps 0 → 1 → 0 (back) → 2, now = 100: revisits add up, the last step runs until now
+    log = [(0, 0.0), (1, 30.0), (0, 50.0), (2, 60.0)]
+    assert rehearsal_times(log, 100.0, 4) == [40.0, 20.0, 40.0, 0.0]
+
+
+def test_presentation_rehearsal_timer() -> None:
+    at = _presentation()
+    assert not any(e.label == "Rehearsal results" for e in at.expander)  # off by default
+    at.toggle(key="p_timer").set_value(True).run()
+    next(b for b in at.button if b.key == "p_next").click().run()
+    assert not at.exception
+    assert {"Total", "Step 2"} <= set(_metrics(at))
+    assert any(e.label == "Rehearsal results" for e in at.expander)
+    assert len(at.dataframe[0].value) == 12  # the only dataframe on the page

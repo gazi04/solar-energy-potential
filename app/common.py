@@ -86,3 +86,21 @@ def show(fig: Figure) -> None:
 def years(value: float | None) -> str:
     """Payback years as text; ``None``/∞ means it never pays back within the lifetime."""
     return "never" if value is None or not np.isfinite(value) else f"{value:.1f} years"
+
+
+def mmss(seconds: float) -> str:
+    """Seconds as m:ss, with a sign when negative (e.g. -0:12)."""
+    sign = "-" if seconds < 0 else ""
+    s = round(abs(seconds))
+    return f"{sign}{s // 60}:{s % 60:02d}"
+
+
+def rehearsal_times(log: list[tuple[int, float]], now: float, n_steps: int) -> list[float]:
+    """Seconds spent on each step from a log of (step index, time entered), the last step still running.
+
+    Revisited steps add up, so going back to a step counts against that step.
+    """
+    spent = [0.0] * n_steps
+    for (step, start), (_, end) in zip(log, [*log[1:], (0, now)]):
+        spent[step] += end - start
+    return spent
