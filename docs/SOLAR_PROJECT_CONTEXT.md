@@ -9,7 +9,7 @@
 - **Student:** Gazmend Halili (goes by Gazi). Master's student in **Control Systems and AI** at Public University "Kadri Zeka", Gjilan, Kosovo. Background: BSc Computer Science, backend developer (Python, FastAPI). Uses **Linux** daily.
 - **Course:** *Mathematics for Machine Learning* (Matematika për mësimin e makinave), Master level, mandatory, 6 ECTS. Professor: Dr. Sc. Ekrem Alimi.
 - **Professor's main requirement:** the project must show the math being **used in practice on real data in Python**, not theory and not equations solved on paper.
-- **Project status:** see `docs/ROADMAP.md` and the status line in `CLAUDE.md` (as of 2026-12-06: M0–M5 done, incl. the two-page Streamlit app with step-by-step math in every Math tab; M5 notebooks, report, abstract and README done; next the presentation M6: interactive Streamlit presentation + Marp PDF backup). This file is the original background brief.
+- **Project status:** see `docs/ROADMAP.md` and the status line in `CLAUDE.md` (as of 2026-12-06: M0–M5 done, incl. the Streamlit app (Results, Math with step-by-step math in every tab, Presentation); M6 prepared: interactive Streamlit presentation + Marp PDF backup, Q&A sheet `docs/M6_QA.md`, day-before checklist; left: timed rehearsals and the talk). This file is the original background brief.
 
 ---
 
@@ -184,7 +184,7 @@ Title, main question, data sources, math plan (table above), milestone plan, a f
 - **Economic payback:** yearly kWh × KESCO household tariff vs. system cost → payback years; sensitivity to price.
 
 ### Interactive app (planned 2026-11-28, part of the final version)
-One Streamlit app with two pages, run offline for the presentation:
+One Streamlit app, run offline for the presentation (two pages planned; a third, Presentation, added for M6):
 - **Results:** tilt and azimuth sliders → yearly kWh and gain vs flat; system size and price → payback years; month → probability of a bad day.
 - **Math:** one interactive section per course topic (derivatives and tangent line, numerical differences, Newton's method, antiderivative/FTC, trapezoid vs Simpson, optimization, regression, probability), each as formula → slider → live plot → interpretation. Doubles as revision for the written test.
 

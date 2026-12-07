@@ -25,9 +25,9 @@ Answer, with real data and course math implemented in Python:
 | M1 | Data + sun geometry (v1.0) | HW2 | 6 | ✅ |
 | M2 | Power + integrals (v2.0) | HW3 | 8 | ✅ |
 | M3 | Optimization, regression, probability (v3.0) | HW4 | 9 | ✅ |
-| M4 | Extras: azimuth, temperature, payback, two-page app | part of vFinal | 10–12 | 🟨 |
+| M4 | Extras: azimuth, temperature, payback, app (Results, Math, Presentation) | part of vFinal | 10–12 | ✅ |
 | M5 | Report, slides, polish (vFinal) | Final delivery | 13 | ✅ |
-| M6 | Presentation | Evaluation | 14–15 | ⬜ |
+| M6 | Presentation | Evaluation | 14–15 | 🟨 |
 
 Status: ⬜ not started · 🟨 in progress · ✅ done
 
@@ -181,7 +181,7 @@ Detailed plan: [plans/M2_PLAN.md](plans/M2_PLAN.md).
 
 ---
 
-## M4 — Approved extras (weeks 10–12) 🟨
+## M4 — Approved extras (weeks 10–12) ✅
 
 Detailed plan: [plans/M4_PLAN.md](plans/M4_PLAN.md).
 
@@ -218,7 +218,7 @@ Runs offline on the laptop: `PYTHONPATH=src uv run streamlit run app/Home.py` (`
   - [x] Regression + probability: least-squares fit, bad-day histogram (M3)
   - [x] Taylor near noon (M4 step 5, tab 8)
   - [x] "Step by step" expander in every tab (2026-12-05): the math by hand with the live slider numbers; numbers from package helpers (`sun.newton_steps`, `derivatives.elevation_steps`/`difference_steps`, `energy.rule_steps`/`h0_steps`, `optimize.tilt_steps`, `orientation.point_steps`, `model.regression_steps`, `probability.beta_steps`, `taylor.step_numbers`), text in `app/steps.py`; Newton start slider limited to 2.5–9.5 h (`sun.NEWTON_T0_RANGE`)
-- [ ] Use the app in the M6 presentation: the whole talk runs in a third page, Presentation (see M6)
+- [x] Use the app in the M6 presentation: the whole talk runs in a third page, Presentation (see M6; built 2026-12-06)
 
 ---
 
@@ -236,15 +236,18 @@ Runs offline on the laptop: `PYTHONPATH=src uv run streamlit run app/Home.py` (`
 - [x] README: setup (`uv sync`), how to reproduce every figure (step 4, 2026-12-06): abstract, household answer table, ordered offline pipeline (clean → 8 summaries → figures → notebooks → report), figure ↔ notebook map, app, tests, slides, layout
 - [x] All tests pass (2026-12-06): `uv run pytest` 253 passed in 38 s, offline; basedpyright 0 errors
 
-## M6 — Presentation (weeks 14–15)
+## M6 — Presentation (weeks 14–15) 🟨
+
+Done: storyline, backup slides, Presentation page, rehearsal timer, Q&A sheet, day-before checklist + preflight. Open (student): timed rehearsals, the checklist on the day, the talk.
 
 Two versions of one talk (decided 2026-12-06): the interactive Streamlit presentation is the main one; Marp slides exported to PDF are the backup if the app freezes or crashes live. Both follow the same storyline, step n = slide n, so the talk can switch to the PDF at the same point.
 
-- [ ] Storyline: 10–12 steps, one idea each (question → math topics → results → answer for households); each step names its formula, chart (`reports/figures/` or `plots.app_*`/`plots.math_*`) and at most one slider
-- [ ] Backup slides first: `reports/slides/final.md` (Marp, same style as HW1–HW4) → PDF (+ HTML); also the copy to hand in if the professor asks for one
-- [ ] Interactive version: third app page **Presentation** (`app/views/presentation.py`), one step at a time with Next/Back, large text, wide layout, formula next to each slider; reuses package functions and existing figures, no new math in `app/`; AppTest coverage like the other pages
-- [ ] Before the talk: run locally (offline), open every step once to warm the caches, keep the PDF open in a second window
-- [ ] Rehearse; prepare answers on math derivations (doubles as test revision)
+- [x] Storyline ([M6_PLAN.md](plans/M6_PLAN.md), approved 2026-12-06): 10–12 steps, one idea each (question → math topics → results → answer for households); each step names its formula, chart (`reports/figures/` or `plots.app_*`/`plots.math_*`) and at most one slider
+- [x] Backup slides first: `reports/slides/final.md` (Marp, same style as HW1–HW4) → PDF (+ HTML); also the copy to hand in if the professor asks for one (2026-12-06: 12 storyline slides + 6 backup slides, `Say:` speaker notes with timing, every page rendered and checked)
+- [x] Interactive version: third app page **Presentation** (`app/views/presentation.py`), one step at a time with Next/Back, large text, wide layout, formula next to each slider; reuses package functions and existing figures, no new math in `app/`; AppTest coverage like the other pages (2026-12-06: 12 steps, 4 live (sun day, tilt, month, price), 8 static PNGs as in the PDF; Back/Next on top, sidebar "Go to step", `?step=n` URL; projector CSS; payback cache warmed on opening; 2 AppTests; checked in a real browser)
+- [ ] Before the talk: run locally (offline), open every step once to warm the caches, keep the PDF open in a second window. Checklist + `scripts/preflight.py` ready (2026-12-06, [M6_PLAN.md](plans/M6_PLAN.md) step 6; preflight READY offline); tick on the day
+- [ ] Rehearse with a timer (at least 2 timed runs + 1 PDF run, by the student). Rehearsal timer ready (2026-12-06): Presentation page sidebar toggle, per-step budgets, results table; procedure and run log in [M6_PLAN.md](plans/M6_PLAN.md) step 4
+- [x] Prepare answers on math derivations (doubles as test revision): [M6_QA.md](M6_QA.md) (2026-12-06): one block per presentation step (Say / Board / If pushed), backup topics, general questions; every board derivation re-checked numerically
 
 ---
 
@@ -304,3 +307,8 @@ Two versions of one talk (decided 2026-12-06): the interactive Streamlit present
 | 2026-12-05 | App run command: `PYTHONPATH=src uv run streamlit run app/Home.py`. Streamlit only reloads modules under the entry script's folder (`app/`) or on `PYTHONPATH`; the editable package in `src/` was neither, so a server started before `energy.h0_steps` existed kept the old `solar_gjilan.energy` while the new `app/views/math.py` called it (AttributeError). With `PYTHONPATH=src` edits to the package are picked up on rerun; otherwise restart the server after changing `src/`. |
 | 2026-12-06 | M5 closed. Abstract: one master copy in `reports/report.md`, verbatim copies in README and the context doc kept equal by a test (a result change then fails in one place, not silently in three). README rewritten as the reproduction guide (step order follows file dependencies: clean tables feed every step, the JSON summaries feed the app and the report tests, figures are computed from `data/processed/` and do not need the JSON files). Tests: 253 pass, basedpyright 0 errors. |
 | 2026-12-06 | M6 format: the whole presentation runs in the Streamlit app (new Presentation page, Next/Back steps) because it is more engaging and lets the audience try the math; Marp PDF slides built first as the backup and hand-in copy, with the same storyline step for step. Marp (not PowerPoint) to match HW1–HW4 and reuse `reports/figures/`; it can export .pptx if needed. Order: storyline → Marp PDF → app page → rehearsal with timer. |
+| 2026-12-06 | M6 storyline approved: 12 steps / 12 min, mixed audience (professor + classmates), 6 merged math steps, Payback as the one extra with its own step (more interesting for classmates, easier math than gradient + Hessian; Direction one sentence in the tilt step), question first and household answer last, ≤ 4 sliders with planned moves. Backup slides built: one figure per slide, speaker notes as Marp `Say:` comments, small topics as grey backup slides after "Thank you". |
+| 2026-12-06 | Presentation page: storyline lives as a `Step` list in `app/views/presentation.py` (text, formula, number, week; static PNG or a live function); live steps only call the package and `plots.*` like the other pages. Back/Next placed **above** the content (step 9 is taller than a 1000 px window, buttons at the bottom fell below the fold). Sidebar "Go to step" and `?step=n` resume at any step after a crash or restart. `sweep_inputs` warmed when the page opens (~3 s on step 1, before the talk) instead of live at step 9. Larger type via page-only CSS (metric values need `!important`). M4 closed. 255 tests pass, basedpyright 0 errors. |
+| 2026-12-06 | Rehearsal timer in the Presentation page instead of a separate tool: the budgets live next to the steps (`Step.seconds`), the clock is an `st.fragment(run_every=1)` in the sidebar (off by default, so the audience never sees it), time per step is computed by `common.rehearsal_times` (revisits add up; unit-tested). `Say:` notes are 545 words ≈ 4:10 spoken, so the 12:00 budget leaves room for figures and sliders; checkpoints 1:30 / 6:00 / 10:15 / 12:00. 257 tests pass, basedpyright 0 errors. |
+| 2026-12-06 | Q&A sheet `docs/M6_QA.md`: per step a 2–3 sentence spoken answer, a board derivation and the likely follow-up, all with the report's numbers. While writing it, the "why 30 %" answer was found to have no evidence (the report only varies the clear-sky calibration), so the threshold sensitivity was computed: 12.6 / 17.2 / 21.2 / 24.7 / 28.5 % bad days at 20–40 %. The answer now says the share depends on the threshold and is always quoted with it. The rehearsal box was split from the Q&A box; the rehearsal stays open until the student's timed runs. |
+| 2026-12-06 | Day-before checklist: automatic part as `scripts/preflight.py` (files, PDF freshness, all 12 Presentation steps in AppTest with timings; exit code for READY), manual part as a ticked list in M6_PLAN step 6 (day before / 30 min before / if it fails). Preflight run without network: READY in 9 s, steps ≤ 0.6 s. F5 resets every slider to its planned start because the Presentation state is session-only. |

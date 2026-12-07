@@ -111,12 +111,12 @@ Where each figure is used:
 PYTHONPATH=src uv run streamlit run app/Home.py   # http://localhost:8501, needs the JSON summaries from step 2
 ```
 
-Two pages: **Results** (mounting, tilt, azimuth, tariff, cost → yearly kWh, payback, NPV, IRR, bad-day probability) and **Math** (8 tabs, one per course topic, each with a "Step by step" derivation using the slider's numbers). `PYTHONPATH=src` makes edits in `src/solar_gjilan` reload without a restart.
+Three pages: **Results** (mounting, tilt, azimuth, tariff, cost → yearly kWh, payback, NPV, IRR, bad-day probability), **Math** (8 tabs, one per course topic, each with a "Step by step" derivation using the slider's numbers) and **Presentation** (the final talk in 12 steps with Back/Next and live sliders; `http://localhost:8501/presentation?step=7` starts at step 7; same storyline as `reports/slides/final.pdf`). `PYTHONPATH=src` makes edits in `src/solar_gjilan` reload without a restart.
 
 ## Tests and type check
 
 ```bash
-uv run pytest                                    # all tests, offline (~1–2 min; the app tests take ~35 s)
+uv run pytest                                    # all tests, offline (~1 min; the app tests take ~45 s)
 uvx basedpyright --pythonpath .venv/bin/python   # type check (0 errors)
 ```
 
@@ -129,22 +129,24 @@ npx @marp-team/marp-cli --no-stdin reports/slides/hw4_v3.md --html -o reports/sl
 CHROME_PATH=/usr/bin/brave npx @marp-team/marp-cli --no-stdin reports/slides/hw4_v3.md --pdf --allow-local-files   # needs a Chromium-based browser
 ```
 
-Same for `hw1_idea`, `hw2_v1` and `hw3_v2`.
+Same for `hw1_idea`, `hw2_v1`, `hw3_v2` and the final presentation `final` (backup of the interactive app presentation, with speaker notes).
+
+Before presenting: `uv run python scripts/preflight.py` checks everything the talk needs (files, slide PDF up to date, all 12 Presentation steps) offline and prints READY.
 
 ## Layout
 
 ```
 src/solar_gjilan/   config, download, data, sun, clean, derivatives, power, energy, optimize, model, probability, temperature, orientation, payback, taylor, plots
-app/                Streamlit app: Results page, Math page (8 tabs with step-by-step math)
-scripts/            figure generation, report build
+app/                Streamlit app: Results, Math (8 tabs with step-by-step math), Presentation (final talk)
+scripts/            figure generation, report build, presentation preflight
 notebooks/          narrative notebooks, one per milestone (run guide + syllabus coverage map in notebooks/README.md)
 tests/              pytest, small fixtures from real data
 data/raw/           cached downloads, one folder per source (CSV + .meta.json)
 data/processed/     cleaned tables and *_summary.json results
 reports/            report (report.md → report.pdf), figures, slides
-docs/               project context, roadmap, milestone plans
+docs/               project context, roadmap, milestone plans, presentation Q&A
 ```
 
 ## Status
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). M0–M5 are done: data and sun geometry, power and integrals, optimization, regression and probability, the approved extras (temperature, azimuth, payback, Taylor near noon, two-page app), cleaned and labelled notebooks, and the final report. Next: M6 presentation, run as an interactive page in the app, with Marp PDF slides as backup.
+See [docs/ROADMAP.md](docs/ROADMAP.md). M0–M5 are done: data and sun geometry, power and integrals, optimization, regression and probability, the approved extras (temperature, azimuth, payback, Taylor near noon, the app), cleaned and labelled notebooks, and the final report. M6 (presentation) is prepared: the talk runs as the app's Presentation page with Marp PDF slides as backup ([storyline and checklists](docs/plans/M6_PLAN.md), [Q&A on the derivations](docs/M6_QA.md)); left: timed rehearsals and the talk.
