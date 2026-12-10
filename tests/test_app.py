@@ -178,3 +178,40 @@ def test_presentation_rehearsal_timer() -> None:
     assert {"Total", "Step 2"} <= set(_metrics(at))
     assert any(e.label == "Rehearsal results" for e in at.expander)
     assert len(at.dataframe[0].value) == 12  # the only dataframe on the page
+
+
+def test_albanian_all_pages() -> None:
+    """Language "sq": every page and every Math tab runs; labels are Albanian, numbers unchanged."""
+    base = json.loads((cfg.PROCESSED_DIR / "payback_summary.json").read_text())["base"]
+    at = AppTest.from_file(str(HOME), default_timeout=60)
+    at.session_state["lang"] = "sq"
+    at.run()
+    assert not at.exception
+    assert at.title[0].value == "Rezultatet"
+    m = _metrics(at)
+    assert m["Energjia vjetore (5 kWp)"] == f"{base['kwh']:,.0f} kWh"
+    assert m["Periudha e thjeshtë e kthimit"] == f"{base['simple_years']:.1f} vjet"
+    at.slider(key="res_tilt").set_value(0).run()  # keyed widgets keep their value across languages
+    at.radio(key="lang").set_value("en").run()
+    assert not at.exception and at.slider(key="res_tilt").value == 0
+
+    at.radio(key="lang").set_value("sq").run()
+    at.switch_page("views/math.py").run()
+    assert not at.exception and at.title[0].value == "Matematika"
+    assert any(e.label.startswith("Hap pas hapi: si e gjen metoda e Njutonit") for e in at.expander)
+    assert _metrics(at)["Rrënja e Njutonit"] == "4.4408 h"
+    for key, value in (("n_t0", 9.5), ("d_t", 12.0), ("r_n", 2), ("o_beta", 0), ("o_az", 300), ("t_half", 6.0)):
+        at.slider(key=key).set_value(value).run()
+        assert not at.exception, key
+    at.radio(key="r_part").set_value("sunrise → noon").run()
+    at.radio(key="n_kind").set_value("apparent (α₀ = −0.833°)").run()
+    at.radio(key="t_order").set_value(4).run()
+    for season in ("DJF", "MAM", "JJA", "SON"):
+        at.radio(key="g_season").set_value(season).run()
+        assert not at.exception, season
+
+    at.switch_page("views/presentation.py").run()
+    for _ in range(11):
+        assert not at.exception
+        next(b for b in at.button if b.key == "p_next").click().run()
+    assert at.title[0].value == "Faleminderit"
