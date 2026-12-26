@@ -426,7 +426,7 @@ the backup.
 L'Hôpital, Newton's method; weeks 8–9: sums, geometric series. Notebook 04 § 17–24.*
 
 **Value of a kWh.** The household tariff (up to 800 kWh/month) is 9.05 c/kWh by day and 3.88 c/kWh by
-night, plus 8 % VAT [@kossev2025tariffs]; the regulator kept it unchanged for 2026–27
+night, plus 8 % VAT [@ero2026annual, p. 52]; the regulator kept it unchanged for 2026–27
 [@kossev2026tariffs]. With net metering each produced kWh replaces a bought kWh at the price of its
 hour, so the yearly saving is the weighted sum of @sec:tilt with one more factor,
 $S = \sum_t w_t\,p(t)\,P(t)$ with the price $p(t)$ of each hour. Only 2.0 % of the energy falls in low-tariff hours, so a kWh
@@ -521,7 +521,8 @@ year our total moves with PVGIS's (daily r = 0.990): the best year was 2011, the
 - **Statistics.** One test year for the regression (the leave-one-year-out range shows the spread);
   days are dependent, so simple binomial confidence intervals would be too narrow; the first-order
   Markov chain underestimates long winter streaks.
-- **Economics.** Tariffs come from news reports of the regulator's decisions; system costs from one
+- **Economics.** The tariffs are the regulator's for 2025; that they stay unchanged for 2026–27 rests on a
+  news report. System costs come from one
   article; future prices, the discount rate and the 25-year lifetime are assumptions; net metering
   assumes the household uses at least as much as it produces; no maintenance or financing costs.
   The price × cost contour (@fig:payback) shows how the payback moves with these inputs.
