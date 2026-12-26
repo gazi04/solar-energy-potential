@@ -6,3 +6,6 @@ __pycache__/
 .ipynb_checkpoints/
 *.tmp
 reports/report.typ
+
+# Downloaded papers and books (copyright, large files)
+literature/
