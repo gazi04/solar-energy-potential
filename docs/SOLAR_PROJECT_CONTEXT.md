@@ -9,6 +9,7 @@
 - **Student:** Gazmend Halili (goes by Gazi). Master's student in **Control Systems and AI** at Public University "Kadri Zeka", Gjilan, Kosovo. Background: BSc Computer Science, backend developer (Python, FastAPI). Uses **Linux** daily.
 - **Course:** *Mathematics for Machine Learning* (Matematika për mësimin e makinave), Master level, mandatory, 6 ECTS. Professor: Dr. Sc. Ekrem Alimi.
 - **Professor's main requirement:** the project must show the math being **used in practice on real data in Python**, not theory and not equations solved on paper.
+- **Main topic he looks for (told to the student, 2026-12-26):** the model (function) itself, its derivative, monotonicity, and all properties of the function found through the derivative. Everything else is a good plus. Our function: E(β), yearly energy by panel tilt; plan in `docs/plans/FUNCTION_STUDY_PLAN.md`.
 - **Project status:** see `docs/ROADMAP.md` and the status line in `CLAUDE.md` (as of 2026-12-06: M0–M5 done, incl. the Streamlit app (Results, Math with step-by-step math in every tab, Presentation); M6 prepared: interactive Streamlit presentation + Marp PDF backup, Q&A sheet `docs/M6_QA.md`, day-before checklist; left: timed rehearsals and the talk). This file is the original background brief.
 
 ---
@@ -191,7 +192,7 @@ One Streamlit app, run offline for the presentation (two pages planned; a third,
 The app only calls the `solar_gjilan` package and `plots.py`. Per-homework presentations stay as Marp slides. For M6 a third page, **Presentation**, carries the final talk (see below).
 
 ### Decisions (2026-10-31)
-- Language: English for code, notebook, report, slides.
+- Language: English for code, notebook, report, slides. Exception (2026-12-26): a second, academic report in Albanian (IMRaD, Word), see [plans/ACADEMIC_REPORT_PLAN.md](plans/ACADEMIC_REPORT_PLAN.md).
 - Deadlines/format: free choice, no fixed format required by professor.
 - Environment: `uv`.
 - Data: PVGIS-SARAH3 (2005–2023) for radiation, Open-Meteo ERA5 for weather.
@@ -233,6 +234,7 @@ solar-gjilan/
 │   └── model.py             # normal-equation regression, sklearn comparison
 ├── reports/
 │   ├── report.pdf           # documentation
+│   ├── report_sq.docx       # academic report, Albanian, IMRaD (planned)
 │   └── slides.pdf
 ├── requirements.txt
 └── README.md

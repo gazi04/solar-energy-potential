@@ -28,6 +28,7 @@ Answer, with real data and course math implemented in Python:
 | M4 | Extras: azimuth, temperature, payback, app (Results, Math, Presentation) | part of vFinal | 10–12 | ✅ |
 | M5 | Report, slides, polish (vFinal) | Final delivery | 13 | ✅ |
 | M6 | Presentation | Evaluation | 14–15 | 🟨 |
+| – | Academic report (Albanian, IMRaD, Word) | Final delivery, addition to M5 | no fixed date | 🟨 |
 
 Status: ⬜ not started · 🟨 in progress · ✅ done
 
@@ -236,6 +237,28 @@ Runs offline on the laptop: `PYTHONPATH=src uv run streamlit run app/Home.py` (`
 - [x] README: setup (`uv sync`), how to reproduce every figure (step 4, 2026-12-06): abstract, household answer table, ordered offline pipeline (clean → 8 summaries → figures → notebooks → report), figure ↔ notebook map, app, tests, slides, layout
 - [x] All tests pass (2026-12-06): `uv run pytest` 253 passed in 38 s, offline; basedpyright 0 errors
 
+## Academic report (Albanian, IMRaD, Word) 🟨
+
+Second report beside the M5 one, which stays unchanged: same results, more context, professional academic format. Plan: [plans/ACADEMIC_REPORT_PLAN.md](plans/ACADEMIC_REPORT_PLAN.md).
+
+- [x] Structure and decisions (2026-12-26)
+- [x] Sources for the new context collected and read (2026-12-26): findings, pages and warnings in [literature/README.md](../literature/README.md); long reports read in part, books only located by topic
+- [ ] Bibliography entries for the sources that the report cites
+- [ ] Build `reports/report_sq.md` → `reports/report_sq.docx` with Albanian labels
+- [ ] Text: Methods and Results, then Introduction and Discussion, then Conclusion and abstract
+- [ ] Tests, visual check, opened in Word, proofread by the student
+
+## Function study of E(β) (professor's main expectation) ⬜
+
+Plan, properties and sign table: [FUNCTION_STUDY_PLAN.md](plans/FUNCTION_STUDY_PLAN.md). Planned 2026-12-26, not started.
+
+- [ ] Notebook 03 § 2: domain, continuity, zeros and sign, monotonicity, minimum, inflection, sign table, figure E / E′ / E″
+- [ ] English report, "Optimal tilt": sign table, short text, PDF rebuilt
+- [ ] Albanian Word report: main part of § 2.6 and § 3.4
+- [ ] App: own tab "Function study" on the Math page (en/sq)
+- [ ] Talk: sign table in "What is the best angle?", monotonicity question in `M6_QA.md`
+- [ ] Tests, CLAUDE.md and README updated
+
 ## M6 — Presentation (weeks 14–15) 🟨
 
 Done: storyline, backup slides, Presentation page, rehearsal timer, Q&A sheet, day-before checklist + preflight. Open (student): timed rehearsals, the checklist on the day, the talk.
@@ -313,3 +336,7 @@ Two versions of one talk (decided 2026-12-06): the interactive Streamlit present
 | 2026-12-06 | Q&A sheet `docs/M6_QA.md`: per step a 2–3 sentence spoken answer, a board derivation and the likely follow-up, all with the report's numbers. While writing it, the "why 30 %" answer was found to have no evidence (the report only varies the clear-sky calibration), so the threshold sensitivity was computed: 12.6 / 17.2 / 21.2 / 24.7 / 28.5 % bad days at 20–40 %. The answer now says the share depends on the threshold and is always quoted with it. The rehearsal box was split from the Q&A box; the rehearsal stays open until the student's timed runs. |
 | 2026-12-06 | Day-before checklist: automatic part as `scripts/preflight.py` (files, PDF freshness, all 12 Presentation steps in AppTest with timings; exit code for READY), manual part as a ticked list in M6_PLAN step 6 (day before / 30 min before / if it fails). Preflight run without network: READY in 9 s, steps ≤ 0.6 s. F5 resets every slider to its planned start because the Presentation state is session-only. |
 | 2026-12-10 | App in two languages, English (default) and Albanian: sidebar "Language / Gjuha" (`?lang=sq` opens in Albanian). Page text only, all three pages incl. the step-by-step expanders and the 12 Presentation steps; figures, numbers (English format) and the Marp slides stay English. Text as inline pairs `tr(en, sq)` (`app/i18n.py`) instead of a key dictionary, so both versions share one f-string of numbers and LaTeX. Widget values stay English (keys, cache keys, tests); shown labels via `format_func=labels(...)`, resolved during the run because AppTest calls `format_func` outside the script. Results widgets got keys so values survive a language switch. 258 tests pass (new `test_albanian_all_pages`), basedpyright 0 errors. |
+| 2026-12-26 | Second report decided: Albanian, IMRaD, Word, with more context (background, related work, comparison with other studies). It does not replace `reports/report.md`/`report.pdf`. No rules or fixed deadline from the professor. Results come from the existing JSON summaries, no new computation; new sources are verified before citing. Exception to "English for report". Plan: [ACADEMIC_REPORT_PLAN.md](plans/ACADEMIC_REPORT_PLAN.md) |
+| 2026-12-26 | Literature read for the academic report. Section 4.3 (comparison with other studies) stays (student). Yield agrees with the Global Solar Atlas for Gjilan (1,340 vs 1,342.5 kWh/kWp). Berisha et al. find 34.7° for Pristina, ours is 30°: mostly their lower diffuse share, 0.27 % energy difference between 30° and 35°. ERO Annual Report 2025 (p. 52) confirms all household tariffs and time windows. The official support scheme is net billing while our base case is net metering: the new report shows both (8.79 and 9.94 years discounted). |
+| 2026-12-26 | Word file with title, chapter structure and literature created in the project root (`Gazmend_Halili_Potenciali_Diellor_Gjilan.docx`). Citation style of the academic report: APA 7 (student). 42 references, each cited in the structure and checked against DOI registries or the source page. Found while checking: `kossev2025tariffs` in `reports/references.bib` is dated 2025, but the article is from 1 April 2026; fixed the same day: the English report now cites the ERO Annual Report 2025 (p. 52), and its Hay & Davies pages (59–72) and Milne DOI were completed. Four weak sources (Barhdadi, Akbarov, Pianese, Rama) removed from `literature/`. |
+| 2026-12-26 | Professor's main expectation (told to the student): the model/function itself, its derivative, monotonicity and all properties found through the derivative; everything else is a good plus. Decided: study one function in full, E(β), the yearly energy by tilt; it gets its own tab on the Math page instead of the Optimization tab; nothing existing is deleted. Missing so far: domain, continuity, zeros and sign, monotonicity, minimum, inflection. Plan: [FUNCTION_STUDY_PLAN.md](plans/FUNCTION_STUDY_PLAN.md); not started. |
