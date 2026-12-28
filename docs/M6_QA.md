@@ -145,6 +145,36 @@ cell-temperature model gives 6,700 kWh, +2.2 % above PVcalc's 6,554 kWh.
 
 ## Step 7: the best angle
 
+**Q: Where does the function increase and decrease, and how do you know?**
+
+**Say:** The sign of the derivative tells me. E′ is positive from 0° to 29.5°, so the energy increases there. It is
+negative from 29.5° to 90°, so the energy decreases. The sign changes only once, so there is one maximum.
+
+**Board:**
+1. E(β) = A cos β + B sin β + C on [0°, 90°], with A, B, C > 0
+2. E′(β) = −A sin β + B cos β = A cos β · (B/A − tan β)
+3. For β < 90°, A cos β > 0, so E′ has the sign of B/A − tan β. tan β is increasing, so this is positive before
+   β\* = arctan(B/A) = 29.5° and negative after it.
+4. Mean Value Theorem: for β₁ < β₂, E(β₂) − E(β₁) = E′(c)(β₂ − β₁) with c between them. E′ > 0 gives
+   E(β₂) > E(β₁): **increasing on (0°, 29.5°)**. E′ < 0 gives **decreasing on (29.5°, 90°)**.
+
+| β | 0° | (0°, 29.5°) | 29.5° | (29.5°, 90°) | 90° |
+|---|---|---|---|---|---|
+| E′ (kWh/°) | +43.2 | + | 0 | − | −76.5 |
+| E″ (kWh/°²) | −1.34 | − | −1.53 | − | −0.75 |
+| E (kWh) | 6,338 | ↗ | 6,990 (max) | ↘ | 4,430 (min) |
+
+**If pushed: where is the minimum?** E is continuous on a closed interval, so it has one (Extreme Value Theorem). The
+only critical point is the maximum, so the minimum is at an end: E(0°) = A + C = 6,338, E(90°) = B + C = 4,430.
+The smaller one is at 90°, a panel on the wall.
+
+**If pushed: is there an inflection point?** No. E″ = −A cos β − B sin β is negative on the whole interval, so E is
+concave. E″ = 0 first happens at β\* + 90° = 119.5°, outside the domain.
+
+**If pushed: does this hold for the real hourly data?** The proof is for the formula. The hourly calculation sets the
+light to zero when the sun is behind the panel, which the formula ignores. There I checked it on a 1° grid: it also
+increases up to 30°, then decreases, and is concave.
+
 **Q: Show that 30° is a maximum, not just a point where the slope is zero.**
 
 **Say:** Without the cut-off when the sun is behind the panel, the yearly energy is

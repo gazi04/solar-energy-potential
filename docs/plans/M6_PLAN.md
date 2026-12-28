@@ -17,7 +17,7 @@ follow the storyline below, step n = slide n.
   audience, everyone understands euros, and the math is easier, a geometric series instead of
   gradient + Hessian). Direction is still visible in step 7 as one sentence on the polar map.
 - **Opening:** question first, build up step by step, household answer revealed at the end.
-- **Time target:** 12 min spoken (buffer to 15). At most 4 sliders, each with a planned value.
+- **Time target:** 13 min spoken (buffer to 15). At most 4 sliders, each with a planned value.
 
 ### Steps
 
@@ -33,15 +33,15 @@ live app figure.
 | 4 | **When does the sun rise?** Newton's method: guess, follow the tangent, repeat | tₖ₊₁ = tₖ − f(tₖ)/f′(tₖ) | `plots.math_newton` / fig06 (iteration table) | — | from t₀ = 6 h: correct in 3–4 steps, digits double each step | week 6 | 1:00 |
 | 5 | **How much sunlight hits the panel?** The angle between sun and panel, as a dot product | cos θ = S · N | fig10 (incidence + tilted irradiance) | — | tilted at 35° vs flat: +70–79 % in Dec/Jan, −2 to −6 % in May–July (PVGIS) | first lecture (vectors) | 1:00 |
 | 6 | **From power to energy** Energy is the area under the power curve; Simpson beats the trapezoid on smooth curves, but sunrise kinks break that on real power curves | E = ∫ P(t) dt; trapezoid error ∝ h², Simpson ∝ h⁴ | fig12 (integration error) + fig13 (yearly energy) | — | 6,700 kWh per year at 35°, only 2.2 % from the official PVGIS estimate (after the temperature correction, one sentence) | weeks 8–9 | 1:15 |
-| 7 | **What is the best angle?** Yearly energy as a function of tilt: derivative zero, curve bends down → maximum | dE/dβ = 0, d²E/dβ² < 0 | `plots.math_tilt` / fig14; polar map `plots.app_orientation_map` / fig20 | tilt: 0° → 60° → 30° | 30° facing south, +10.4 % vs flat; anything 22°–40° loses < 1 %; SE/SW roof −4 % | weeks 4–7 | 1:30 |
+| 7 | **What is the best angle?** Yearly energy as a function of tilt, studied through its derivative: increasing, one maximum, decreasing; concave | E(β) = A cos β + B sin β + C; E′ = 0 ⇔ tan β* = B/A; E″ < 0 | `plots.math_tilt` + sign table / fig23 + sign table | tilt: 0° → 60° → 30° | 30° facing south, +10.4 % vs flat; anything 22°–40° loses < 1 %; SE/SW roof −4 % | weeks 4–7 | 2:30 |
 | 8 | **Can we predict tomorrow, and how often is it a bad day?** Least squares from the weather; bad days by month | min Σ (y − Xb)²; P(bad) = bad days / all days | fig15 (regression) + `plots.app_bad_days` / fig18 | month: July → January | R² 0.83 on a year the model never saw; 21 % bad days: 47 % in January, 2 % in July; they come in streaks | first lecture (regression, probability) | 1:30 |
 | 9 | **Is it worth the money?** Each year saves a bit less (panels age, money now is worth more): a geometric series | PV = S · (1 − qⁿ)/(1 − q) | `plots.app_cash_flow` / fig21 | price: €860 → €1,200 per kWp | €4,300 system, €627 saved per year, pays back in 6.85 years (8.79 discounted), NPV €4,135 | weeks 8–9 (series) | 1:15 |
 | 10 | **Can we trust it?** Checks against known values, and the limits | — | small table: sun height vs pvlib, kWh vs PVGIS | — | course sun formula within 0.32° of pvlib, energy within 2.2 %; data is satellite-modelled, not metered | validation | 0:45 |
 | 11 | **The answer for a house in Gjilan** | — | household table (report § conclusions) | — | ~6,500 kWh/yr, 30° south, 6.9 years payback, 1 day in 5 is bad (mostly winter) | — | 0:45 |
 | 12 | **Thank you — questions?** | — | — | — | — | — | 0:15 |
-| | | | | | **Total** | | **12:00** |
+| | | | | | **Total** | | **13:00** |
 
-Math part (steps 3–8): 7.5 min, the biggest share, because the course math is what is graded.
+Math part (steps 3–8): 8.5 min, the biggest share, because the course math is what is graded.
 
 ### Backup slides (only shown if asked)
 
@@ -59,8 +59,8 @@ Math part (steps 3–8): 7.5 min, the biggest share, because the course math is 
 
 ## Step 2 — Backup slides (2026-12-06, done)
 
-`reports/slides/final.md` → `final.html`, `final.pdf` (Marp, same style as HW1–HW4, 18 pages:
-12 storyline slides + 6 backup slides). Build:
+`reports/slides/final.md` → `final.html`, `final.pdf` (Marp, same style as HW1–HW4, 19 pages:
+12 storyline slides + 7 backup slides). Build:
 
 ```bash
 npx @marp-team/marp-cli --no-stdin reports/slides/final.md --html -o reports/slides/final.html
@@ -73,9 +73,9 @@ CHROME_PATH=/usr/bin/brave npx @marp-team/marp-cli --no-stdin reports/slides/fin
   PDF tells where the live version would interact.
 - **Speaker notes:** each slide has an HTML comment starting `Say:` with what to say in plain words
   and its time (Marp presenter notes; visible in the HTML presenter view, not in the PDF). Total
-  12:00.
+  13:00.
 - Backup slides (grey background, after "Thank you"): finite differences (fig08), cell temperature
-  (fig19), direction with gradient and Hessian (fig20), Taylor near noon (fig22), regression in
+  (fig19), best tilt on hourly data and per month (fig14), direction with gradient and Hessian (fig20), Taylor near noon (fig22), regression in
   detail (fig15), yearly energy vs PVGIS (fig13).
 - Changes from the storyline: step 6 shows only fig12 (fig13 moved to a backup slide, one figure per
   slide); step 6 says honestly that the kinks remove Simpson's advantage on real data (report
@@ -112,7 +112,7 @@ CHROME_PATH=/usr/bin/brave npx @marp-team/marp-cli --no-stdin reports/slides/fin
 the current step and shows the total vs the plan at the end of the current step, and the time on
 this step vs its budget (red = over). **Rehearsal results** (sidebar) lists planned vs actual per
 step; going back to a step adds to that step. **Restart timer** starts a new run. Budgets are
-`Step.seconds` in `app/views/presentation.py` (= the storyline table, 12:00). Turn the timer off
+`Step.seconds` in `app/views/presentation.py` (= the storyline table, 13:00). Turn the timer off
 or collapse the sidebar for the real talk. A run may start at any step: the plan then counts from that
 step (useful to practise one part).
 
@@ -121,7 +121,7 @@ clock ticks every second (0:02 → 0:06), the step clock restarts on Next while 
 the results table appears. Fixed on the way: a run started at step 3 was compared with the plan from
 step 1.
 
-**Script length check:** the `Say:` notes in `final.md` are 545 words ≈ 4:10 at 130 words/min, so
+**Script length check:** the `Say:` notes in `final.md` are 607 words ≈ 4:40 at 130 words/min, so
 two thirds of each budget is for pointing at the figure, the formula and moving the slider. The
 risk is over-explaining, not running out of words.
 
@@ -131,8 +131,8 @@ risk is over-explaining, not running out of words.
 |---|---|
 | 2 (data) | 1:30 |
 | 6 (integrals) | 6:00 |
-| 9 (payback) | 10:15 |
-| 12 (thank you) | 12:00 |
+| 9 (payback) | 11:15 |
+| 12 (thank you) | 13:00 |
 
 **Procedure (at least 2 timed runs, out loud, standing):**
 1. Run 1 with the app, timer on, no stopping to fix wording. Note the Rehearsal results.

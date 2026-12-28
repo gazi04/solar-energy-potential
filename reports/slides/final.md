@@ -18,6 +18,9 @@ style: |
   .cols { display: grid; grid-template-columns: 720px 1fr; gap: 32px; align-items: center; }
   .side { font-size: 25px; }
   .side li { margin-bottom: 12px; }
+  .study { display: grid; grid-template-columns: 440px 1fr; gap: 28px; align-items: center; }
+  .study table { font-size: 20px; }
+  .study .side { font-size: 23px; }
   section.backup { background: #f4f4f2; }
   section.backup h2 { color: #52514e; }
 ---
@@ -139,17 +142,36 @@ The year comes to 6,700 kWh, only 2.2 % from the EU's official number. (1:15)
 
 ## What is the best angle?
 
-<p class="formula">dE/dβ = 0 &nbsp;and&nbsp; d²E/dβ² &lt; 0 &nbsp;→&nbsp; maximum</p>
+<p class="formula">E(β) = A cos β + B sin β + C &nbsp;·&nbsp; E′(β) = 0 ⇔ tan β* = B/A &nbsp;·&nbsp; E″(β) &lt; 0</p>
 
-![h:330](../figures/fig14_tilt_optimization.png)
+<div class="study">
 
-<p class="muted">Yearly energy E(β) for every tilt β (weeks 4–7: critical points, concavity, optimization). <b>Best: 30° facing south, +10.4 % vs flat.</b> The top is flat: any south roof from 22° to 40° loses less than 1 %. Direction matters more: a SE/SW roof −4 %, east/west −11 to −15 % &nbsp;<span class="app">App: tilt slider 0° → 60° → 30°</span></p>
+![h:470](../figures/fig23_function_study.png)
+
+<div class="side">
+
+| β | 0° | | 29.5° | | 90° |
+|---|---|---|---|---|---|
+| E′ | +43.2 | + | 0 | − | −76.5 |
+| E″ | −1.34 | − | −1.53 | − | −0.75 |
+| E | 6,338 | ↗ | 6,990 max | ↘ | 4,430 min |
+
+- **E′ > 0: increasing, E′ < 0: decreasing**, one sign change: one maximum
+- **E″ < 0**: concave, no inflection
+- Hourly data: **30° south, +10.4 %** vs flat; 22°–40° loses < 1 %; SE/SW −4 %
+
+<p class="muted">Weeks 4–7 &nbsp;<span class="app">App: tilt slider 0° → 60° → 30°</span></p>
+
+</div>
+</div>
 
 <!--
-Say: Here is the yearly energy as a function of tilt. The best angle is where the derivative is
-zero, and the curve bending down proves it is a maximum: 30°, facing south. The good news for
-families: the top is flat, so almost any south roof is fine. The direction matters more than the
-exact angle. (1:30)
+Say: This is the heart of the project: the yearly energy as a function of the tilt. Its derivative
+tells the whole story. Up to about 30 degrees the derivative is positive, so the energy
+increases. After that it is negative, so the energy decreases. The sign changes only once, so there is exactly
+one maximum. The second derivative is negative everywhere: the curve is concave, with no inflection point. The
+minimum is at the end, a panel standing on the wall. The good news for families: the top is flat, so
+almost any south roof is fine, and the direction matters more than the exact angle. (2:30)
 -->
 
 ---
@@ -196,7 +218,7 @@ sum gives the answer: under 7 years, under 9 if we count the value of money. (1:
 | Yearly energy at 35° | 6,700 kWh | PVGIS 6,554 kWh | +2.2 % |
 | Least squares | normal equations | scikit-learn | 10⁻¹² |
 
-<p class="muted"><b>Limits:</b> satellite-modelled data, not a meter on a roof · simple sky model · no shading by trees or neighbours · prices and costs from news reports</p>
+<p class="muted"><b>Limits:</b> satellite-modelled data, not a meter on a roof · simple sky model · no shading by trees or neighbours · system cost from one news article</p>
 
 <!--
 Say: Every step was checked against an independent answer, and they agree. The main limit: the
@@ -214,7 +236,7 @@ data is modelled from satellites, not measured on a real roof in Gjilan. (0:45)
 | Is it worth it? | pays back in **6.9 years**, then ~18 more years of savings |
 | How reliable? | **1 day in 5** is bad, mostly in winter |
 
-<p class="muted">Main lesson: a derivative equal to zero found the best angle, the second derivative proved it, and its flat top means facing south matters more than the exact angle</p>
+<p class="muted">Main lesson: the sign of the derivative showed where the energy rises and falls, its zero gave the best angle, the second derivative proved the maximum. The flat top means facing south matters more than the exact angle</p>
 
 <!--
 Say: So, the answer for a family in Gjilan: about 6,500 kWh a year, put the panels facing south
@@ -258,6 +280,16 @@ Say: Thank you. I am happy to answer questions, and I can show any step live in 
 ![h:360](../figures/fig19_temperature.png)
 
 <p class="muted">Faiman model: cell temperature = air + irradiance / (u₀ + u₁ · wind), a rational function of wind (week 1). Hot cells lose 0.4 %/°C: −4.0 % per year free-standing, −7.1 % on a roof; +1 °C warmer air → −28 kWh/yr</p>
+
+---
+
+<!-- _class: backup -->
+
+## Backup: best tilt on hourly data and per month
+
+![h:360](../figures/fig14_tilt_optimization.png)
+
+<p class="muted">All 166,535 hours for every tilt from 0° to 90°, maximum with Brent's method: <b>30°, 6,996 kWh</b>. The formula gives 29.5° because it ignores the hours with the sun behind the panel. Best tilt per month: steep in winter, nearly flat in summer; re-tilting twice a year gains only about 3 %</p>
 
 ---
 
