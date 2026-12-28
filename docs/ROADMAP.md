@@ -243,21 +243,22 @@ Second report beside the M5 one, which stays unchanged: same results, more conte
 
 - [x] Structure and decisions (2026-12-26)
 - [x] Sources for the new context collected and read (2026-12-26): findings, pages and warnings in [literature/README.md](../literature/README.md); long reports read in part, books only located by topic
-- [ ] Bibliography entries for the sources that the report cites
-- [ ] Build `reports/report_sq.md` → `reports/report_sq.docx` with Albanian labels
-- [ ] Text: Methods and Results, then Introduction and Discussion, then Conclusion and abstract
-- [ ] Tests, visual check, opened in Word, proofread by the student
+- [x] Bibliography: typed APA list (42 entries) in `report_sq.md`, checked against the citations by a test; no `.bib` conversion (2026-12-26)
+- [x] Build `reports/report_sq.md` → `Gazmend_Halili_Potenciali_Diellor_Gjilan.docx` with Albanian labels: `scripts/build_report_sq.py` (2026-12-26)
+- [x] Text: all chapters, 28 pages, 14 figures, 7 tables (2026-12-26)
+- [x] Tests (`tests/test_report_sq.py`), every page checked in LibreOffice (2026-12-26)
+- [ ] Student: open it in Word, update the contents list (right click → Update field), proofread the Albanian
 
-## Function study of E(β) (professor's main expectation) ⬜
+## Function study of E(β) (professor's main expectation) ✅
 
-Plan, properties and sign table: [FUNCTION_STUDY_PLAN.md](plans/FUNCTION_STUDY_PLAN.md). Planned 2026-12-26, not started.
+Plan, properties and sign table: [FUNCTION_STUDY_PLAN.md](plans/FUNCTION_STUDY_PLAN.md). Planned 2026-12-26.
 
-- [ ] Notebook 03 § 2: domain, continuity, zeros and sign, monotonicity, minimum, inflection, sign table, figure E / E′ / E″
-- [ ] English report, "Optimal tilt": sign table, short text, PDF rebuilt
-- [ ] Albanian Word report: main part of § 2.6 and § 3.4
-- [ ] App: own tab "Function study" on the Math page (en/sq)
-- [ ] Talk: sign table in "What is the best angle?", monotonicity question in `M6_QA.md`
-- [ ] Tests, CLAUDE.md and README updated
+- [x] Notebook 03 § 2.1–2.4: domain, continuity, zeros and sign, monotonicity, minimum, inflection, sign table, fig23 (E / E′ / E″), check on the hourly curve; `optimize.function_study`, `curve_check` (2026-12-26)
+- [x] English report § 3.7: properties with reasons, sign table, fig23; abstract, Table 1, limitations, conclusions, Appendix B adjusted; PDF rebuilt, 21 pages (2026-12-26)
+- [x] Albanian Word report: main part of § 2.6 (proofs) and § 3.4 (sign table, extremes, formula vs hourly data) (2026-12-26)
+- [x] App: own tab "Function study", first on the Math page (en/sq): slider over E / E′ / E″, sign table, 11 properties with reasons, step by step (2026-12-26)
+- [x] Talk: sign table on step and slide 7, 1:30 → 2:30, monotonicity question in `M6_QA.md` (2026-12-26)
+- [x] Tests, CLAUDE.md and README updated (2026-12-26)
 
 ## M6 — Presentation (weeks 14–15) 🟨
 
@@ -340,3 +341,8 @@ Two versions of one talk (decided 2026-12-06): the interactive Streamlit present
 | 2026-12-26 | Literature read for the academic report. Section 4.3 (comparison with other studies) stays (student). Yield agrees with the Global Solar Atlas for Gjilan (1,340 vs 1,342.5 kWh/kWp). Berisha et al. find 34.7° for Pristina, ours is 30°: mostly their lower diffuse share, 0.27 % energy difference between 30° and 35°. ERO Annual Report 2025 (p. 52) confirms all household tariffs and time windows. The official support scheme is net billing while our base case is net metering: the new report shows both (8.79 and 9.94 years discounted). |
 | 2026-12-26 | Word file with title, chapter structure and literature created in the project root (`Gazmend_Halili_Potenciali_Diellor_Gjilan.docx`). Citation style of the academic report: APA 7 (student). 42 references, each cited in the structure and checked against DOI registries or the source page. Found while checking: `kossev2025tariffs` in `reports/references.bib` is dated 2025, but the article is from 1 April 2026; fixed the same day: the English report now cites the ERO Annual Report 2025 (p. 52), and its Hay & Davies pages (59–72) and Milne DOI were completed. Four weak sources (Barhdadi, Akbarov, Pianese, Rama) removed from `literature/`. |
 | 2026-12-26 | Professor's main expectation (told to the student): the model/function itself, its derivative, monotonicity and all properties found through the derivative; everything else is a good plus. Decided: study one function in full, E(β), the yearly energy by tilt; it gets its own tab on the Math page instead of the Optimization tab; nothing existing is deleted. Missing so far: domain, continuity, zeros and sign, monotonicity, minimum, inflection. Plan: [FUNCTION_STUDY_PLAN.md](plans/FUNCTION_STUDY_PLAN.md); not started. |
+| 2026-12-26 | Function study step 1 (notebook 03) done. It sits in `###` subsections 2.1–2.4, because the report and README cite 03 § 3–6. Concavity is now proved for the whole domain (A, B > 0), not only near the optimum. The formula's properties are proved; the hourly curve is only checked on the 1° grid, since the clip adds kinks. The old E″ upper bound −0.31 was an edge effect of applying `np.gradient` twice; second differences give −1.54 … −0.40. The report (Limitations) still says the Mean Value Theorem is not used: change it in step 2. |
+| 2026-12-26 | Function study step 2 (English report) done. § 3.7 is now "Optimal tilt: a function study with the derivative" (label `sec:tilt` unchanged). It says which statements are proved (closed form) and which are checked on the 1° grid (hourly data). Named as week 7 "curve sketching", a syllabus topic nothing claimed before. The abstract got one sentence, in all three copies. `test_function_study_in_report` ties the sign table to `optimize.function_study`. |
+| 2026-12-26 | Function study, app part done: tab "Function study" / "Studimi i funksionit", first of 9. Steps 2–6 of the Optimization expander were moved there, not copied; Optimization keeps Brent, Newton on E′, the 1 % band and tilt + azimuth. Values follow the formula (the proofs hold for it), with the hourly result beside it. Slider step 0.5°, because β* = 29.47° is between whole degrees. Tabs are addressed by key instead of number. Found by looking at the page, not by tests: `st.table` turned "+" into a list bullet, and the C formula was cut off. Also corrected: "β in degrees is π/180 times radians" (it is the other way round; now 1° = π/180 rad). |
+| 2026-12-26 | Function study in the talk: step 7 = slide 7 shows formula, sign table and the slider; budget 2:30, talk 13:00. fig14 moved to a seventh backup slide. "Prices from news reports" corrected: the regulator confirms the tariffs, only the system cost comes from a news article. |
+| 2026-12-26 | Academic report written and built. Citations stay typed (APA) instead of a `.bib` conversion, because the list was already checked. Both payback schemes are always shown (net metering 6.85, net billing 7.53 years). The tilt difference to Pristina is explained in words only; its comparison table is not in the code. Base for ERO 2024: only the 671 applications are quoted, because the report gives two different kW totals (13,560 and 13,660). |

@@ -1,6 +1,6 @@
 # Function study plan: E(β) and its properties through the derivative
 
-Status: planned 2026-12-26, **nothing built yet**. Work starts only when the student says so.
+Status: all steps done 2026-12-26.
 
 ## 1. Why
 
@@ -20,8 +20,8 @@ named, and some properties are missing.
 | Existing topics | Nothing is deleted; they support the main topic |
 | Length of the talk | Ignored, not a constraint for this work |
 
-Proposed, not objected to: one tab (not several) named "Function study", placed first on the Math page. The
-Optimization tab then keeps the numerical search and the tilt + direction part.
+One tab (not several) named "Function study", first on the Math page (plan approved 2026-12-26). The Optimization
+tab keeps the numerical search and the tilt + direction part.
 
 ## 3. The study
 
@@ -30,7 +30,7 @@ $$E(\beta) = A\cos\beta + B\sin\beta + C = R\cos(\beta-\beta^*) + C, \qquad 0° 
 A = 4,385, B = 2,478, C = 1,953, R = √(A² + B²) = 5,037 kWh (5 kWp, south, 25 °C; `optimize_summary.json`,
 `closed_form_year`).
 
-| Property | Result | Already in the project |
+| Property | Result | In the project before step 1 |
 |---|---|---|
 | Domain | [0°, 90°]: flat roof to wall | no |
 | Continuity | continuous and smooth (sum of sine, cosine, constant) | no |
@@ -61,18 +61,20 @@ also increases up to 30° and decreases after it, and it is concave. The two cur
 
 ## 4. Where it goes, in this order
 
-- [ ] 1. **Notebook 03, § 2** ("Why 30°?"): the missing properties, the sign table, one figure with E, E′ and E″
-      under each other. Other places reuse its numbers.
-- [ ] 2. **English report, "Optimal tilt"** (`reports/report.md`): sign table and 3–4 sentences; rebuild the PDF.
-- [ ] 3. **Albanian Word report:** the full study as the main part of § 2.6 (method) and § 3.4 (results), see
+- [x] 1. **Notebook 03, § 2.1–2.4**: the missing properties, the sign table, fig23 with E, E′ and E″ under each
+      other, the same questions for the hourly curve. Other places reuse `optimize.function_study`,
+      `optimize.curve_check` and `plots.function_study`.
+- [x] 2. **English report, § 3.7** (`reports/report.md`): properties with reasons, sign table, fig23, proved vs
+      checked; also abstract, Table 1, limitations, conclusions, Appendix B; PDF rebuilt (21 pages).
+- [x] 3. **Albanian Word report:** the full study as the main part of § 2.6 (method) and § 3.4 (results), see
       [ACADEMIC_REPORT_PLAN.md](ACADEMIC_REPORT_PLAN.md).
-- [ ] 4. **App, Math page, new tab "Function study"** (English and Albanian):
+- [x] 4. **App, Math page, new tab "Function study"** (English and Albanian):
       1. the function: formula, domain, continuity, zeros and sign
       2. first derivative: critical point, monotonicity, maximum and minimum
       3. second derivative: concavity, inflection
       4. summary: sign table, graph of E, E′ and E″ with a slider for β
-- [ ] 5. **Talk, "What is the best angle?"** (Presentation page and `reports/slides/final.md`): the sign table; one
+- [x] 5. **Talk, "What is the best angle?"** (Presentation page and `reports/slides/final.md`): the sign table; one
       monotonicity question in `docs/M6_QA.md`.
-- [ ] 6. Tests for the new numbers and the new tab; CLAUDE.md, README and ROADMAP updated (the Math page then has 9 tabs).
+- [x] 6. Tests for the new numbers and the new tab; CLAUDE.md, README and ROADMAP updated (the Math page then has 9 tabs).
 
 The student should be able to derive the whole study on the board without notes.
