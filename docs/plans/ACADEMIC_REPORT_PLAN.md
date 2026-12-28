@@ -3,8 +3,8 @@
 A second report that presents the project in a professional academic format. It is an **addition**: the
 English report (`reports/report.md` → `report.pdf`, M5) stays as it is.
 
-Status: structure approved 2026-12-26. `Gazmend_Halili_Potenciali_Diellor_Gjilan.docx` (project root) holds the title page,
-the chapter structure with one or two lines per section, and the reference list; **report text not written yet**.
+Status: **written and built 2026-12-26** (28 pages). Text: `reports/report_sq.md`. Build: `uv run python scripts/build_report_sq.py` →
+`Gazmend_Halili_Potenciali_Diellor_Gjilan.docx` (project root). Open: the student proofreads it and opens it in Word.
 
 ## 1. Decisions (student, 2026-12-26)
 
@@ -104,35 +104,35 @@ syllabus to both.
 - **New context needs new sources.** Each one is opened and checked before it is cited (publisher or official
   page), then added to `references.bib`. Nothing is cited from memory. If no study for Kosovo is found, the
   text says so.
-- `tests/test_report.py` requires every `.bib` entry to be cited in `report.md`. Entries used only by the
-  Albanian report therefore need their own file (`references_sq.bib`) or a change to that test.
+- **Citations** are typed (APA 7). `tests/test_report_sq.py` checks them against the list in both directions.
 - **Terms:** reuse the Albanian terms of the app (`app/steps.py`, `app/views/`), e.g. *pjerrësia*, *azimuti*,
   *rrezatimi*, *lindja e diellit*, *katrorët më të vegjël*. A term without a common Albanian form gets the
   English one in brackets at first use.
-- **App:** it has three pages (Results, Math, Presentation). The English report still says "two-page".
+- **App:** it has three pages (Results, Math, Presentation).
 
 ## 4. Build
 
-Source `reports/report_sq.md` → `reports/report_sq.docx`, by pandoc, offline.
+Source `reports/report_sq.md` → `Gazmend_Halili_Potenciali_Diellor_Gjilan.docx`, offline, by `scripts/build_report_sq.py`:
 
-Nothing is built yet. The build needs:
+1. pandoc's Word template gets the styles: A4, Times New Roman 12, page numbers, Albanian proofing language.
+2. pandoc converts the text; `reports/crossref_sq.lua` numbers headings, figures and tables and links the references.
+3. python-docx adds title page, contents list, APA table lines.
+4. LibreOffice measures the page numbers for the contents list. Word breaks pages slightly differently: before
+   handing in, right click on the list → Update field, then save.
 
-- Albanian labels: Figura, Tabela, Seksioni, Përmbajtja, Referencat
-- numbered figures, tables, sections and cross-references; APA citations; equations as native Word math
-- A4, page numbers, wide figures inside the margins
-- a contents list; Word fills in its page numbers when it offers to update fields
+Never edit the Word file: the next build overwrites it.
 
 ## 5. Steps
 
 - [x] 1. Structure and decisions (2026-12-26)
-- [ ] 2. Sources for the new context: downloaded and read 2026-12-26, findings with page numbers in `literature/README.md` (long reports in part, books only located by topic); APA list written in the Word file and checked against the DOI registries; open: `.bib` entries, if the report is built from Markdown
-- [ ] 3. Build script for `report_sq.md` → Word, Albanian labels
-- [ ] 4. Methods and Results (mostly moved and translated)
-- [ ] 5. Introduction and Discussion (most of the new text)
-- [ ] 6. Conclusion, then abstract and keywords (last, from the finished text)
-- [ ] 7. Tests: quoted numbers, citations, cross-references, figures, build
-- [ ] 8. Check every page visually and in Word; the student proofreads the Albanian
-- [ ] 9. README, ROADMAP and CLAUDE.md updated with the final commands
+- [x] 2. Sources for the new context: downloaded and read 2026-12-26, findings with page numbers in `literature/README.md` (long reports in part, books only located by topic); APA list written in the Word file and checked against the DOI registries; typed APA list, no `.bib`
+- [x] 3. Build script for `report_sq.md` → Word, Albanian labels
+- [x] 4. Methods and Results (mostly moved and translated)
+- [x] 5. Introduction and Discussion (most of the new text)
+- [x] 6. Conclusion, then abstract and keywords (last, from the finished text)
+- [x] 7. Tests: quoted numbers, citations, cross-references, figures, build
+- [ ] 8. Every page checked in LibreOffice (2026-12-26); open: check in Word, the student proofreads the Albanian
+- [x] 9. README, ROADMAP and CLAUDE.md updated with the final commands
 
 ## 6. Open, with the default used if nothing else is decided
 
@@ -142,5 +142,5 @@ Nothing is built yet. The build needs:
 | Tilt comparison table (`literature/README.md`), computed once outside the code | describe the cause in words; quote its numbers only after it becomes a tested script |
 | Figure labels are English (as in the Albanian app) | keep the English images, explain them in Albanian captions |
 | Number format | English (6,977.5), as in the figures and the app |
-| Layout | A4, Times New Roman 11 pt, page numbers, title block without a separate cover page |
-| Length | no target; the English report has 20 pages, this one will be longer |
+| Layout | A4, Times New Roman 12 pt, page numbers, separate title page (as built) |
+| Length | no target; the English report has 21 pages, this one will be longer |

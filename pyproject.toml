@@ -32,6 +32,7 @@ dev = [
     "pandas-stubs>=3.1.0.261029",
     "pypandoc-binary>=1.17",
     "pytest>=9.2.0",
+    "python-docx>=1.2.0",
     "typst>=0.15.2",
 ]
 
