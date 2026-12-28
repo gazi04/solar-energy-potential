@@ -123,3 +123,18 @@ def rehearsal_times(log: list[tuple[int, float]], now: float, n_steps: int) -> l
     for (step, start), (_, end) in zip(log, [*log[1:], (0, now)]):
         spent[step] += end - start
     return spent
+
+
+def sign_table(study: dict) -> pd.DataFrame:
+    """Signs of E′ and E″ and the behaviour of E, from ``optimize.function_study``.
+
+    ``st.table`` renders Markdown, where a lone "+" is a list bullet, so it is escaped.
+    """
+    p, star = study["points"], study["beta_star"]
+    up, down = tr("↗ increasing", "↗ rritës"), tr("↘ decreasing", "↘ zbritës")
+    return pd.DataFrame(
+        [[f"{p['d1'][0]:+.1f}", r"\+", "0", "−", f"{p['d1'][2]:+.1f}"],
+         [f"{p['d2'][0]:+.2f}", "−", f"{p['d2'][1]:+.2f}", "−", f"{p['d2'][2]:+.2f}"],
+         [f"{p['e'][0]:,.0f}", up, f"{p['e'][1]:,.0f} (max)", down, f"{p['e'][2]:,.0f} (min)"]],
+        index=pd.Index(["E′ (kWh/°)", "E″ (kWh/°²)", "E (kWh)"], name="β"),
+        columns=["0°", f"(0°, {star:.1f}°)", f"β* = {star:.1f}°", f"({star:.1f}°, 90°)", "90°"])

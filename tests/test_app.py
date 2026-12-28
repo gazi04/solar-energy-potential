@@ -5,6 +5,7 @@ import json
 import pytest
 
 from solar_gjilan import config as cfg
+from solar_gjilan import optimize
 
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402
@@ -58,8 +59,14 @@ def test_results_widgets() -> None:
 def test_math_page() -> None:
     at = _run().switch_page("views/math.py").run()
     assert not at.exception
-    assert len(at.tabs) == 8
-    assert len(at.subheader) == 8
+    assert len(at.tabs) == 9
+    titles = {"Function study": "Function study", "Derivatives": "Derivatives", "Differences": "Numerical differences",
+              "Newton": "Newton's method", "FTC": "Antiderivative", "Trapezoid vs Simpson": "Trapezoid vs Simpson",
+              "Optimization": "Optimization", "Regression + probability": "Regression and probability",
+              "Taylor": "Taylor polynomial"}
+    assert [t.label for t in at.tabs] == list(titles)
+    for t in at.tabs:  # every tab shows its own title
+        assert [h.value.startswith(titles[t.label]) for h in t.subheader] == [True], t.label
     m = _metrics(at)
     assert m["Newton root"] == "4.4408 h"  # 21 June, geometric sunrise (sanity value 4.44 h)
     assert m["Elevation α"] == "48.4°"
@@ -92,6 +99,29 @@ def test_math_page() -> None:
     # FTC step-by-step (21 June)
     assert any(e.label.startswith("Step by step: energy as an area") for e in at.expander)
     assert "11{,}640.10" in text and "113.389" in text
+
+
+def test_function_study_tab() -> None:
+    """First Math tab: values follow the slider, the sign table and all properties match the package."""
+    abc = json.loads((cfg.PROCESSED_DIR / "optimize_summary.json").read_text())["closed_form_year"]
+    at = _run().switch_page("views/math.py").run()
+    for beta, word in ((10.0, "increasing"), (0.0, "increasing"), (29.5, "maximum"), (30.0, "decreasing"),
+                       (90.0, "decreasing")):
+        at.slider(key="s_tilt").set_value(beta).run()
+        assert not at.exception, beta
+        d1, d2 = optimize.closed_form_derivatives(abc, beta)
+        m = _metrics(at)
+        assert m["E(β): yearly energy"] == f"{float(optimize.closed_form_curve(abc, beta)):,.0f} kWh"
+        assert m["E′(β): slope"] == f"{float(d1):+.2f} kWh/°"
+        assert m["E″(β): bending"] == f"{float(d2):+.3f} kWh/°²"
+        assert f"**{word}**" in at.tabs[0].success[0].value, beta
+    signs, props = (t.value for t in at.tabs[0].table)
+    assert list(signs.loc["E (kWh)"]) == ["6,338", "↗ increasing", "6,990 (max)", "↘ decreasing", "4,430 (min)"]
+    assert list(signs.loc["E′ (kWh/°)"])[1:4] == [r"\+", "0", "−"]
+    assert list(props.index) == ["Domain", "Continuity", "Zeros", "Sign", "Derivative", "Critical point", "Monotonicity",
+                                 "Maximum", "Minimum", "Concavity", "Inflection"]
+    text = " ".join(x.value for x in [*at.tabs[0].latex, *at.tabs[0].markdown])
+    assert all(f"**{i}. " in text for i in range(1, 10)) and "Mean Value Theorem" in text and "119.47" in text
 
 
 def test_math_page_widgets() -> None:
@@ -144,6 +174,8 @@ def test_presentation_live_steps() -> None:
     at.selectbox(key="p_step").set_value(6).run()  # step 7: best tilt
     at.slider(key="p_tilt").set_value(30).run()
     assert _metrics(at)["Slope E′(β)"] in {"+0.0 kWh/°", "-0.0 kWh/°", "+0.1 kWh/°", "-0.1 kWh/°"}
+    signs = at.table[0].value  # the function study: rises, one maximum, falls
+    assert list(signs.loc["E (kWh)"]) == ["6,338", "↗ increasing", "6,990 (max)", "↘ decreasing", "4,430 (min)"]
     at.selectbox(key="p_step").set_value(7).run()  # step 8: bad days
     at.select_slider(key="p_month").set_value("Jan").run()
     assert _metrics(at)["Chance of a bad day"] == "47 %"
@@ -177,7 +209,10 @@ def test_presentation_rehearsal_timer() -> None:
     assert not at.exception
     assert {"Total", "Step 2"} <= set(_metrics(at))
     assert any(e.label == "Rehearsal results" for e in at.expander)
-    assert len(at.dataframe[0].value) == 12  # the only dataframe on the page
+    results = at.dataframe[0].value  # the only dataframe on the page
+    assert len(results) == 12
+    minutes = [int(m) + int(sec) / 60 for m, sec in (t.split(":") for t in results["Plan"])]
+    assert abs(sum(minutes) - 13) < 1e-9  # M6_PLAN storyline: 13:00
 
 
 def test_albanian_all_pages() -> None:
@@ -200,7 +235,9 @@ def test_albanian_all_pages() -> None:
     assert not at.exception and at.title[0].value == "Matematika"
     assert any(e.label.startswith("Hap pas hapi: si e gjen metoda e Njutonit") for e in at.expander)
     assert _metrics(at)["Rrënja e Njutonit"] == "4.4408 h"
-    for key, value in (("n_t0", 9.5), ("d_t", 12.0), ("r_n", 2), ("o_beta", 0), ("o_az", 300), ("t_half", 6.0)):
+    assert at.tabs[0].label == "Studimi i funksionit" and "**rritës**" in at.tabs[0].success[0].value
+    assert "Monotonia" in at.tabs[0].table[1].value.index
+    for key, value in (("s_tilt", 29.5), ("s_tilt", 90.0), ("n_t0", 9.5), ("d_t", 12.0), ("r_n", 2), ("o_beta", 0), ("o_az", 300), ("t_half", 6.0)):
         at.slider(key=key).set_value(value).run()
         assert not at.exception, key
     at.radio(key="r_part").set_value("sunrise → noon").run()
@@ -211,7 +248,9 @@ def test_albanian_all_pages() -> None:
         assert not at.exception, season
 
     at.switch_page("views/presentation.py").run()
-    for _ in range(11):
+    for k in range(11):
         assert not at.exception
+        if k == 6:  # step 7: the sign table in Albanian, same numbers
+            assert list(at.table[0].value.loc["E (kWh)"]) == ["6,338", "↗ rritës", "6,990 (max)", "↘ zbritës", "4,430 (min)"]
         next(b for b in at.button if b.key == "p_next").click().run()
     assert at.title[0].value == "Faleminderit"

@@ -10,7 +10,7 @@ import pandas as pd
 import streamlit as st
 
 import steps
-from common import beta_fit_season, daily_dataset, day_label, load_summary, show
+from common import beta_fit_season, daily_dataset, day_label, load_summary, show, sign_table
 from i18n import labels, lang, tr
 from solar_gjilan import derivatives, energy, model, optimize, orientation, plots, probability, sun, taylor
 
@@ -18,39 +18,43 @@ def lang_sq() -> bool:
     return lang() == "sq"
 
 
-def sections() -> list[tuple[str, str, str, str]]:
-    """(tab label, title, syllabus label, milestone) per tab; labels match the notebook headings."""
-    return [
-        (tr("Derivatives", "Derivatet"), tr("Derivatives: rate of change of the sun elevation",
+def sections() -> dict[str, tuple[str, str, str, str]]:
+    """Tab key → (tab label, title, syllabus label, milestone), in tab order; labels match the notebook headings."""
+    return {
+        "study": (tr("Function study", "Studimi i funksionit"),
+                  tr("Function study: E(β) and its properties through the derivative",
+                     "Studimi i funksionit: E(β) dhe vetitë e tij përmes derivatit"),
+                  tr("weeks 2–7: curve sketching", "javët 2–7: studimi dhe skicimi i lakores"), "M3"),
+        "derivatives": (tr("Derivatives", "Derivatet"), tr("Derivatives: rate of change of the sun elevation",
                                             "Derivatet: shpejtësia e ndryshimit të lartësisë së diellit"),
          tr("weeks 4–5", "javët 4–5"), "M1"),
-        (tr("Differences", "Diferencat"), tr("Numerical differences: forward vs central",
+        "differences": (tr("Differences", "Diferencat"), tr("Numerical differences: forward vs central",
                                              "Diferencat numerike: e përparme kundrejt qendrores"),
          tr("weeks 4–5", "javët 4–5"), "M1"),
-        (tr("Newton", "Njutoni"), tr("Newton's method: sunrise", "Metoda e Njutonit: lindja e diellit"),
+        "newton": (tr("Newton", "Njutoni"), tr("Newton's method: sunrise", "Metoda e Njutonit: lindja e diellit"),
          tr("week 6", "java 6"), "M1"),
-        (tr("FTC", "TTK"), tr("Antiderivative and the Fundamental Theorem of Calculus",
+        "ftc": (tr("FTC", "TTK"), tr("Antiderivative and the Fundamental Theorem of Calculus",
                               "Primitivja dhe Teorema themelore e kalkulusit (TTK)"),
          tr("weeks 8–9", "javët 8–9"), "M2"),
-        (tr("Trapezoid vs Simpson", "Trapezi kundrejt Simpsonit"),
+        "rules": (tr("Trapezoid vs Simpson", "Trapezi kundrejt Simpsonit"),
          tr("Trapezoid vs Simpson", "Rregulli i trapezit kundrejt rregullit të Simpsonit"),
          tr("weeks 8–9", "javët 8–9"), "M2"),
-        (tr("Optimization", "Optimizimi"), tr("Optimization: best tilt and azimuth",
+        "optimization": (tr("Optimization", "Optimizimi"), tr("Optimization: best tilt and azimuth",
                                               "Optimizimi: pjerrësia dhe azimuti më i mirë"),
          tr("weeks 6–7 (+ weeks 4–6: partial derivatives)", "javët 6–7 (+ javët 4–6: derivatet e pjesshme)"),
          "M3, M4"),
-        (tr("Regression + probability", "Regresioni + probabiliteti"),
+        "regression": (tr("Regression + probability", "Regresioni + probabiliteti"),
          tr("Regression and probability", "Regresioni dhe probabiliteti"),
          tr("first-lecture topics", "temat e ligjëratës së parë"), "M3"),
-        (tr("Taylor", "Tejlori"), tr("Taylor polynomial of power near noon",
+        "taylor": (tr("Taylor", "Tejlori"), tr("Taylor polynomial of power near noon",
                                      "Polinomi i Tejlorit për fuqinë afër mesditës"),
          tr("week 6 + learning outcome: Taylor expansion", "java 6 + rezultat i të nxënit: zbërthimi i Tejlorit"),
          "M4"),
-    ]
+    }
 
 
-def header(i: int) -> None:
-    _, title, weeks, milestone = sections()[i]
+def header(key: str) -> None:
+    _, title, weeks, milestone = sections()[key]
     st.subheader(title)
     st.caption(tr(f"Syllabus {weeks} · {milestone} · Gjilan φ = 42.46° N",
                   f"Silabusi: {weeks} · {milestone} · Gjilan φ = 42.46° V"))
@@ -63,9 +67,91 @@ def day_slider(key: str, default: int = 172) -> int:
     return n
 
 
+def property_table(study: dict) -> pd.DataFrame:
+    """Every property of E(β) with its result and the reason."""
+    p, star = study["points"], study["beta_star"]
+    rows = [
+        (tr("Domain", "Bashkësia e përkufizimit"), "[0°, 90°]", tr("flat roof to wall", "nga çatia e sheshtë te muri")),
+        (tr("Continuity", "Vazhdueshmëria"), tr("continuous, smooth", "i vazhdueshëm, i lëmuar"),
+         tr("sum of cosine, sine and a constant", "shumë e kosinusit, sinusit dhe një konstanteje")),
+        (tr("Zeros", "Zerot"), tr("none", "nuk ka"),
+         tr(f"the nearest are outside the domain ({study['zeros'][0]:.1f}°, {study['zeros'][1]:.1f}°)",
+            f"më të afërtat janë jashtë bashkësisë së përkufizimit ({study['zeros'][0]:.1f}°, "
+            f"{study['zeros'][1]:.1f}°)")),
+        (tr("Sign", "Shenja"), "E > 0", tr("cos β ≥ 0, sin β ≥ 0 and A, B, C > 0", "cos β ≥ 0, sin β ≥ 0 dhe A, B, C > 0")),
+        (tr("Derivative", "Derivati"), "E′ = −A sin β + B cos β",
+         tr("(cos β)′ = −sin β, (sin β)′ = cos β", "(cos β)′ = −sin β, (sin β)′ = cos β")),
+        (tr("Critical point", "Pika kritike"), f"β* = {star:.1f}°",
+         tr(f"E′ = 0 ⇔ tan β = B/A = {study['tan_star']:.3f}, only once",
+            f"E′ = 0 ⇔ tan β = B/A = {study['tan_star']:.3f}, vetëm një herë")),
+        (tr("Monotonicity", "Monotonia"),
+         tr(f"increasing on (0°, {star:.1f}°), decreasing on ({star:.1f}°, 90°)",
+            f"rritës në (0°, {star:.1f}°), zbritës në ({star:.1f}°, 90°)"),
+         tr("E′ > 0 before β*, E′ < 0 after it", "E′ > 0 para β*, E′ < 0 pas tij")),
+        (tr("Maximum", "Maksimumi"), f"E({star:.1f}°) = {p['e'][1]:,.0f} kWh",
+         tr("E rises up to β* and falls after it: global", "E rritet deri te β* dhe pastaj zbret: global")),
+        (tr("Minimum", "Minimumi"), f"E({study['min']['tilt']:.0f}°) = {study['min']['kwh']:,.0f} kWh",
+         tr(f"no other critical point, so an endpoint; E(0°) = {p['e'][0]:,.0f} is higher",
+            f"s'ka pikë tjetër kritike, pra në skaj; E(0°) = {p['e'][0]:,.0f} është më e lartë")),
+        (tr("Concavity", "Konkaviteti"), tr("concave everywhere", "konkav kudo"),
+         tr("E″ = −A cos β − B sin β < 0", "E″ = −A cos β − B sin β < 0")),
+        (tr("Inflection", "Pika e infleksionit"), tr("none", "nuk ka"),
+         tr(f"E″ = 0 first at β* + 90° = {study['inflections'][1]:.1f}°, outside the domain",
+            f"E″ = 0 së pari në β* + 90° = {study['inflections'][1]:.1f}°, jashtë bashkësisë së përkufizimit")),
+    ]
+    names = [tr("Property", "Vetia"), tr("Result", "Rezultati"), tr("Why", "Pse")]
+    return pd.DataFrame(rows, columns=names).set_index(names[0])
+
+
+@st.fragment
+def tab_study() -> None:
+    header("study")
+    opt = load_summary("optimize")
+    abc, best = opt["closed_form_year"], opt["best"]
+    tilts, kwh = np.asarray(opt["grid"]["tilt"], dtype=float), np.asarray(opt["grid"]["kwh"], dtype=float)
+    study = optimize.function_study(abc)
+    st.latex(r"E(\beta) = A\cos\beta + B\sin\beta + C,\qquad E'(\beta) = -A\sin\beta + B\cos\beta,\qquad "
+             r"E''(\beta) = -A\cos\beta - B\sin\beta")
+    c1, c2 = st.columns([1, 2.6])
+    with c1:
+        beta = st.slider(tr("Tilt β (°)", "Pjerrësia β (°)"), 0.0, 90.0, 10.0, step=0.5, key="s_tilt", format="%.1f",
+                         help=tr("0° = flat roof, 90° = wall.", "0° = çati e sheshtë, 90° = mur."))
+        d = optimize.tilt_steps(abc, tilts, kwh, beta)
+        st.metric(tr("E(β): yearly energy", "E(β): energjia vjetore"), f"{d['e_cf']:,.0f} kWh")
+        st.metric(tr("E′(β): slope", "E′(β): derivati i parë"), f"{d['d1_cf']:+.2f} kWh/°")
+        st.metric(tr("E″(β): bending", "E″(β): derivati i dytë"), f"{d['d2_cf']:+.3f} kWh/°²")
+        st.caption(tr(f"Values of the formula (5 kWp, south, 25 °C). The hour-by-hour data gives the maximum at "
+                      f"{best['grid_tilt']:.0f}°, {best['grid_kwh']:,.0f} kWh, and the same behaviour on a 1° grid.",
+                      f"Vlerat e formulës (5 kWp, jug, 25 °C). Të dhënat orë pas ore japin maksimumin në "
+                      f"{best['grid_tilt']:.0f}°, {best['grid_kwh']:,.0f} kWh, dhe të njëjtën sjellje në rrjetën 1°."))
+    with c2:
+        show(plots.function_study(opt, beta))
+    slope, star = d["d1_cf"], study["beta_star"]
+    if abs(beta - star) <= 0.25:  # half a slider step: the closest the slider gets to β*
+        st.success(tr(f"E′({beta:g}°) = {slope:+.2f} ≈ 0: practically at the **maximum** (β* = {star:.2f}°). E″ < 0 "
+                      "confirms that it is a maximum.",
+                      f"E′({beta:g}°) = {slope:+.2f} ≈ 0: praktikisht në **maksimum** (β* = {star:.2f}°). E″ < 0 "
+                      "e vërteton që është maksimum."))
+    elif slope > 0:
+        st.success(tr(f"E′({beta:g}°) = {slope:+.1f} > 0: E is **increasing** here, more tilt gives more energy. "
+                      "E″ < 0: concave, so the gain gets smaller with every degree.",
+                      f"E′({beta:g}°) = {slope:+.1f} > 0: E është **rritës** këtu, më shumë pjerrësi jep më shumë "
+                      "energji. E″ < 0: konkav, prandaj fitimi zvogëlohet me çdo gradë."))
+    else:
+        st.success(tr(f"E′({beta:g}°) = {slope:+.1f} < 0: E is **decreasing** here, more tilt gives less energy. "
+                      "E″ < 0: concave, so the loss grows with every degree.",
+                      f"E′({beta:g}°) = {slope:+.1f} < 0: E është **zbritës** këtu, më shumë pjerrësi jep më pak "
+                      "energji. E″ < 0: konkav, prandaj humbja rritet me çdo gradë."))
+    st.markdown(tr("**Sign table**", "**Tabela e shenjave**"))
+    st.table(sign_table(study))
+    st.markdown(tr("**All properties**", "**Të gjitha vetitë**"))
+    st.table(property_table(study))
+    steps.function_study(beta, d, study)
+
+
 @st.fragment
 def tab_derivatives() -> None:
-    header(0)
+    header("derivatives")
     st.latex(r"\sin\alpha = \sin\varphi\sin\delta + \cos\varphi\cos\delta\cos h,\qquad h = 15^\circ\,(t-12)")
     st.latex(r"\cos\alpha\,\frac{d\alpha}{dt} = -\cos\varphi\cos\delta\sin h\,\frac{dh}{dt}"
              r"\;\Rightarrow\;\frac{d\alpha}{dt} = -\frac{\cos\varphi\cos\delta\sin h}{\cos\alpha}\cdot\frac{\pi}{12}")
@@ -92,7 +178,7 @@ def tab_derivatives() -> None:
 
 @st.fragment
 def tab_differences() -> None:
-    header(1)
+    header("differences")
     st.latex(rf"\text{{{tr('forward', 'e përparme')}: }}" r"\frac{f(t+\Delta t)-f(t)}{\Delta t} = f'(t) + "
              r"\tfrac{f''(t)}{2}\Delta t + \dots"
              rf"\qquad \text{{{tr('central', 'qendrore')}: }}" r"\frac{f(t+\Delta t)-f(t-\Delta t)}{2\Delta t} = "
@@ -120,7 +206,7 @@ def tab_differences() -> None:
 
 @st.fragment
 def tab_newton() -> None:
-    header(2)
+    header("newton")
     st.latex(r"f(t) = \sin\alpha(t) - \sin\alpha_0,\qquad t_{k+1} = t_k - \frac{f(t_k)}{f'(t_k)},\qquad "
              r"f'(t) = -\cos\varphi\cos\delta\sin h\cdot\frac{\pi}{12}")
     c1, c2 = st.columns([1, 2.6])
@@ -173,7 +259,7 @@ def tab_newton() -> None:
 
 @st.fragment
 def tab_ftc() -> None:
-    header(3)
+    header("ftc")
     st.latex(r"H_0 = \int_{t_{sr}}^{t_{ss}} I_0\sin\alpha(t)\,dt = \frac{24}{\pi}\,I_0\left(\cos\varphi\cos\delta"
              r"\sin\omega_s + \omega_s\sin\varphi\sin\delta\right),\qquad \cos\omega_s = -\tan\varphi\tan\delta")
     c1, c2 = st.columns([1, 2.6])
@@ -197,7 +283,7 @@ def tab_ftc() -> None:
 
 @st.fragment
 def tab_rules() -> None:
-    header(4)
+    header("rules")
     st.latex(r"T_n = h\left[\tfrac{y_0}{2} + y_1 + \dots + y_{n-1} + \tfrac{y_n}{2}\right],\qquad "
              r"S_n = \tfrac{h}{3}\left[y_0 + 4y_1 + 2y_2 + \dots + 4y_{n-1} + y_n\right]")
     st.latex(r"|E_T| \le \tfrac{(b-a)h^2}{12}\max|f''|,\qquad |E_S| \le \tfrac{(b-a)h^4}{180}\max|f^{(4)}|")
@@ -232,10 +318,10 @@ def tab_rules() -> None:
 
 @st.fragment
 def tab_optimization() -> None:
-    header(5)
+    header("optimization")
     opt, ori = load_summary("optimize"), load_summary("orientation")
-    st.latex(r"E(\beta) \approx A\cos\beta + B\sin\beta + C,\qquad E'(\beta) = -A\sin\beta + B\cos\beta = 0"
-             rf"\;\Rightarrow\;\tan\beta^* = B/A,\qquad E''(\beta) < 0 \text{{ ({tr('maximum', 'maksimum')})}}")
+    st.latex(r"\max_{0^\circ\le\beta\le 90^\circ} E(\beta):\qquad E'(\beta) = 0,\quad E''(\beta) < 0,\qquad "
+             r"\beta_{k+1} = \beta_k - \frac{E'(\beta_k)}{E''(\beta_k)}")
     tilts, kwh = np.asarray(opt["grid"]["tilt"], dtype=float), np.asarray(opt["grid"]["kwh"], dtype=float)
     abc = opt["closed_form_year"]
     c1, c2 = st.columns([1, 2.6])
@@ -289,7 +375,7 @@ def tab_optimization() -> None:
 
 @st.fragment
 def tab_regression() -> None:
-    header(6)
+    header("regression")
     ds = daily_dataset()
     train, test = model.split(ds)
     x, y = train["cloud_era5_day"].to_numpy(dtype=float), train["kwh"].to_numpy(dtype=float)
@@ -348,7 +434,7 @@ def tab_regression() -> None:
 
 @st.fragment
 def tab_taylor() -> None:
-    header(7)
+    header("taylor")
     st.latex(r"P(s) \approx P(0) + P'(0)\,s + \tfrac{P''(0)}{2!}s^2 + \tfrac{P^{(3)}(0)}{3!}s^3 + "
              r"\tfrac{P^{(4)}(0)}{4!}s^4,\qquad s = \text{" + tr("hours from solar noon", "orë nga mesdita diellore")
              + "}")
@@ -384,8 +470,10 @@ st.title(tr("Math", "Matematika"))
 st.write(tr("Each tab: formula → slider → live plot → one-line interpretation. Numbers are computed by the package.",
             "Çdo skedë: formula → rrëshqitësi → grafiku që përditësohet → interpretimi në një rresht. Numrat i llogarit "
             "paketa."))
-tabs = st.tabs([s[0] for s in sections()])
-for tab, fn in zip(tabs, [tab_derivatives, tab_differences, tab_newton, tab_ftc, tab_rules, tab_optimization,
-                          tab_regression, tab_taylor]):
+TABS = {"study": tab_study, "derivatives": tab_derivatives, "differences": tab_differences, "newton": tab_newton,
+        "ftc": tab_ftc, "rules": tab_rules, "optimization": tab_optimization, "regression": tab_regression,
+        "taylor": tab_taylor}
+info = sections()
+for tab, key in zip(st.tabs([info[k][0] for k in info]), info):
     with tab:
-        fn()
+        TABS[key]()

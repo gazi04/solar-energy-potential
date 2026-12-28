@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 import streamlit as st
 
-from common import TARIFFS, day_label, load_summary, mmss, rehearsal_times, show, sweep_inputs, years
+from common import TARIFFS, day_label, load_summary, mmss, rehearsal_times, show, sign_table, sweep_inputs, years
 from i18n import month as month_label
 from i18n import labels, tr
 from solar_gjilan import config as cfg
@@ -79,11 +79,16 @@ def live_tilt() -> None:
                   f"{100 * (d['e_grid'] / best['grid_kwh'] - 1):+.1f} % {tr('vs best', 'ndaj më të mirës')}",
                   delta_color="off")
         st.metric(tr("Slope E′(β)", "Derivati E′(β)"), f"{d['d1_grid']:+.1f} kWh/°")
-        st.caption(tr("Planned move: 0° → 60° → 30°. Slope > 0: tilt more; < 0: tilt less; 0: the top.",
-                      "Lëvizja e planifikuar: 0° → 60° → 30°. Derivati > 0: më shumë pjerrësi; < 0: më pak; "
-                      "0: maja."))
+        st.caption(tr("Planned move: 0° (E′ > 0, increasing) → 60° (E′ < 0, decreasing) → 30° (E′ = 0, the top).",
+                      "Lëvizja e planifikuar: 0° (E′ > 0, rritës) → 60° (E′ < 0, zbritës) → 30° (E′ = 0, maja)."))
     with c_fig:
         show(plots.math_tilt(tilts, kwh, abc, beta))
+        study = optimize.function_study(abc)
+        st.table(sign_table(study))  # under the graphs, so it is on screen together with the slider
+    st.caption(tr(f"Table: the formula, top at {study['beta_star']:.1f}°. Slider: the hourly data, top at "
+                  f"{best['grid_tilt']:.0f}° (the formula ignores the hours with the sun behind the panel).",
+                  f"Tabela: formula, maja në {study['beta_star']:.1f}°. Rrëshqitësi: të dhënat orë pas ore, maja në "
+                  f"{best['grid_tilt']:.0f}° (formula nuk i merr parasysh orët me diellin pas panelit)."))
 
 
 def live_bad_days() -> None:
@@ -227,17 +232,18 @@ STEPS: list[Step] = [
          week=tr("weeks 8–9: integrals, numerical integration", "javët 8–9: integralet, integrimi numerik"),
          seconds=75),
     Step(tr("What is the best angle?", "Cili është këndi më i mirë?"),
-         tr("Yearly energy for every tilt. The best angle is where the slope is zero; the curve bends down, "
-            "so it is a maximum. The top is flat. Direction matters more: SE/SW roof −4 %, east/west −11 to −15 %.",
-            "Energjia vjetore për çdo pjerrësi. Këndi më i mirë është aty ku derivati është zero; lakorja "
-            "përkulet poshtë, pra është maksimum. Maja është e sheshtë. Drejtimi ka më shumë rëndësi: çati JL/JP "
-            "−4 %, lindje/perëndim −11 deri −15 %."),
-         number=tr("Best: 30° facing south, +10.4 % vs flat; any south roof 22°–40° loses < 1 %",
-                   "Më i miri: 30° nga jugu, +10.4 % ndaj panelit horizontal; çdo çati nga jugu 22°–40° humb < 1 %"),
-         formula=r"\frac{dE}{d\beta} = 0 \quad\text{" + tr("and", "dhe") + r"}\quad \frac{d^2E}{d\beta^2} < 0 "
-                 r"\;\Rightarrow\; \text{" + tr("maximum", "maksimum") + "}",
-         week=tr("weeks 4–7: critical points, concavity, optimization",
-                 "javët 4–7: pikat kritike, konkaviteti, optimizimi"), live=live_tilt, seconds=90),
+         tr("The yearly energy is a function of the tilt, and its derivative describes all of it. **E′ > 0: increasing. "
+            "E′ < 0: decreasing.** The sign changes once, so there is one maximum. E″ < 0: concave, no inflection.",
+            "Energjia vjetore është funksion i pjerrësisë dhe derivati i saj e përshkruan të gjithën. **E′ > 0: rritës. "
+            "E′ < 0: zbritës.** Shenja ndryshon vetëm një herë, pra ka një maksimum. E″ < 0: konkav, pa infleksion."),
+         number=tr("Best: 30° facing south, +10.4 % vs flat; any south roof 22°–40° loses < 1 %. "
+                   "Direction matters more: SE/SW −4 %, east/west −11 to −15 %",
+                   "Më i miri: 30° nga jugu, +10.4 % ndaj panelit horizontal; çdo çati nga jugu 22°–40° humb < 1 %. "
+                   "Drejtimi ka më shumë rëndësi: JL/JP −4 %, lindje/perëndim −11 deri −15 %"),
+         formula=r"E(\beta) = A\cos\beta + B\sin\beta + C \qquad E'(\beta) = 0 \iff \tan\beta^* = \frac{B}{A} "
+                 r"\qquad E''(\beta) < 0",
+         week=tr("weeks 4–7: monotonicity, critical points, concavity, optimization",
+                 "javët 4–7: monotonia, pikat kritike, konkaviteti, optimizimi"), live=live_tilt, seconds=150),
     Step(tr("Can we predict a day? How often is it bad?", "A mund ta parashikojmë një ditë? Sa shpesh është e keqe?"),
          tr("Least squares on the weather (cloud, temperature, humidity, wind; no sunlight data) predicts daily "
             "energy on a year the model never saw. Bad day = less than 30 % of a clear day; bad days come in "
@@ -264,15 +270,16 @@ STEPS: list[Step] = [
          week=tr("weeks 8–9: geometric series", "javët 8–9: seritë gjeometrike"), live=live_payback, seconds=75),
     Step(tr("Can we trust it?", "A mund t'i besojmë?"),
          tr("**Limits:** satellite-modelled data, not a meter on a roof · simple sky model · no shading by trees "
-            "or neighbours · prices and costs from news reports.",
+            "or neighbours · system cost from one news article.",
             "**Kufizimet:** të dhëna të modeluara nga sateliti, jo nga një matës në çati · model i thjeshtë i "
-            "qiellit · pa hije nga pemët apo fqinjët · çmimet dhe kostot nga lajmet."),
+            "qiellit · pa hije nga pemët apo fqinjët · kostoja e sistemit nga një artikull lajmesh."),
          week=tr("validation", "validimi"), live=live_checks, seconds=45),
     Step(tr("The answer for a house in Gjilan", "Përgjigjja për një shtëpi në Gjilan"),
-         tr("A derivative equal to zero found the best angle, the second derivative proved it, and its flat top "
-            "means facing south matters more than the exact angle.",
-            "Një derivat i barabartë me zero gjeti këndin më të mirë, derivati i dytë e vërtetoi, dhe maja e "
-            "sheshtë do të thotë se drejtimi nga jugu ka më shumë rëndësi se këndi i saktë."),
+         tr("The sign of the derivative showed where the energy rises and falls, its zero gave the best angle, the "
+            "second derivative proved the maximum. The flat top means facing south matters more than the exact angle.",
+            "Shenja e derivatit tregoi ku rritet dhe ku bie energjia, zeroja e tij dha këndin më të mirë, derivati i "
+            "dytë e vërtetoi maksimumin. Maja e sheshtë do të thotë se drejtimi nga jugu ka më shumë rëndësi se këndi i "
+            "saktë."),
          live=live_answer, seconds=45),
     Step(tr("Thank you", "Faleminderit"),
          tr("**Questions?** Any step can be shown live in the Results and Math pages.",

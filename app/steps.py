@@ -694,25 +694,19 @@ def rules(n: int, intervals: int, half: bool, d: dict[str, Any]) -> None:
                        "Me hapa orarë gabimi i trapezit në një ditë të kthjellët është më pak se një përqind."))
 
 
-def optimization_1d(beta: float, d: dict[str, Any], best: dict[str, Any]) -> None:
-    """Best tilt from E′(β) = 0, steps 1–9 with the numbers of the current slider."""
+def function_study(beta: float, d: dict[str, Any], study: dict[str, Any]) -> None:
+    """Every property of E(β) through E′ and E″, steps 1–9 with the numbers of the current slider."""
     A, B, C, R = d["A"], d["B"], d["C"], d["R"]
     bs = d["beta_star"]
-    path = d["newton"]
+    pt = study["points"]
 
-    with st.expander(tr("Step by step: best tilt from E′(β) = 0 ", "Hap pas hapi: pjerrësia më e mirë nga E′(β) = 0 ")
-                     + _follow("slider")):
-        st.markdown(tr("**1. The question.** Which tilt $\\beta$ gives the most energy per year? $E(\\beta)$ is a "
-                       "function of one variable; at a maximum the derivative is $0$ and the second derivative is "
-                       "negative.",
-                       "**1. Pyetja.** Cila pjerrësi $\\beta$ jep më shumë energji në vit? $E(\\beta)$ është funksion "
-                       "i një ndryshoreje; në maksimum derivati është $0$ dhe derivati i dytë është negativ."))
-
-        st.markdown(tr("**2. Where the shape of $E(\\beta)$ comes from.** For one hour, the irradiance on the panel "
+    with st.expander(tr("Step by step: every property of E(β) from its derivatives ",
+                        "Hap pas hapi: çdo veti e E(β) nga derivatet e tij ") + _follow("slider")):
+        st.markdown(tr("**1. Where the shape of $E(\\beta)$ comes from.** For one hour, the irradiance on the panel "
                        "(isotropic sky) is beam × $\\cos\\theta$ + sky diffuse + ground reflection, with "
                        "$\\cos\\theta = \\sin e\\cos\\beta + \\cos e\\sin\\beta\\cos(a-\\gamma)$ (sun elevation $e$, "
                        "azimuth $a$, panel azimuth $\\gamma$):",
-                       "**2. Nga vjen forma e $E(\\beta)$.** Për një orë, rrezatimi mbi panel (qiell izotropik) është "
+                       "**1. Nga vjen forma e $E(\\beta)$.** Për një orë, rrezatimi mbi panel (qiell izotropik) është "
                        "rrezatimi direkt × $\\cos\\theta$ + rrezatimi difuz i qiellit + reflektimi nga toka, me "
                        "$\\cos\\theta = \\sin e\\cos\\beta + \\cos e\\sin\\beta\\cos(a-\\gamma)$ (lartësia e diellit "
                        "$e$, azimuti $a$, azimuti i panelit $\\gamma$):"))
@@ -724,44 +718,125 @@ def optimization_1d(beta: float, d: dict[str, Any], best: dict[str, Any]) -> Non
                        "orëve të vitit (peshat $w$, faktori $K$ nga W/m² në kWh) e ruan këtë formë:"))
         _latex(r"E(\beta) = A\cos\beta + B\sin\beta + C,\quad "
                r"A = \sum wK\left(\text{BHI} + \tfrac{\text{DHI}}{2} - \tfrac{\rho\,\text{GHI}}{2}\right),\quad "
-               r"B = \sum wK\,\text{DNI}\cos e\cos(a-\gamma),\quad "
-               r"C = \sum wK\left(\tfrac{\text{DHI}}{2} + \tfrac{\rho\,\text{GHI}}{2}\right)")
+               r"B = \sum wK\,\text{DNI}\cos e\cos(a-\gamma)")
+        _latex(r"C = \sum wK\left(\tfrac{\text{DHI}}{2} + \tfrac{\rho\,\text{GHI}}{2}\right)")
 
-        st.markdown(tr("**3. The numbers for Gjilan** (19-year mean, south-facing):",
-                       "**3. Numrat për Gjilanin** (mesatarja 19-vjeçare, nga jugu):"))
+        st.markdown(tr("**2. The numbers for Gjilan** (19-year mean, south-facing):",
+                       "**2. Numrat për Gjilanin** (mesatarja 19-vjeçare, nga jugu):"))
         _latex(rf"A = {A:,.2f},\quad B = {B:,.2f},\quad C = {C:,.2f}\ \text{{kWh}}")
 
-        st.markdown(tr("**4. Set the first derivative to zero.**", "**4. Barazo derivatin e parë me zero.**"))
+        st.markdown(tr("**3. Domain, continuity, zeros and sign.** A panel can stand between $0^\\circ$ (flat roof) and "
+                       "$90^\\circ$ (wall). Sine, cosine and constants are continuous, so $E$ is too, and a continuous "
+                       "function on a closed interval has a maximum and a minimum (Extreme Value Theorem). There "
+                       "$\\cos\\beta \\ge 0$ and $\\sin\\beta \\ge 0$, and $A, B, C$ are positive:",
+                       "**3. Bashkësia e përkufizimit, vazhdueshmëria, zerot dhe shenja.** Paneli mund të qëndrojë midis "
+                       "$0^\\circ$ (çati e sheshtë) dhe $90^\\circ$ (mur). Sinusi, kosinusi dhe konstantet janë të "
+                       "vazhdueshme, prandaj edhe $E$, dhe një funksion i vazhdueshëm në një segment të mbyllur ka "
+                       "maksimum dhe minimum (Teorema e Vajershtrasit). Aty $\\cos\\beta \\ge 0$ dhe $\\sin\\beta \\ge 0$, "
+                       "kurse $A, B, C$ janë pozitive:"))
+        _latex(rf"E(\beta) \ge C = {C:,.2f} > 0\;\Rightarrow\;\text{{{tr('positive, no zeros', 'pozitiv, pa zero')}}}")
+
+        st.markdown(tr("**4. First derivative and critical point.** Set $E'$ to zero:", "**4. Derivati i parë dhe pika kritike.** Barazo $E'$ me zero:"))
         _latex(rf"E'(\beta) = -A\sin\beta + B\cos\beta = 0\;\Rightarrow\;\tan\beta^* = \frac{{B}}{{A}} = "
                rf"\frac{{{B:,.2f}}}{{{A:,.2f}}} = {d['tan_star']:.4f}\;\Rightarrow\;\beta^* = "
                rf"\arctan({d['tan_star']:.4f}) = {bs:.2f}^\circ")
 
-        st.markdown(tr("**5. Second-derivative test.** Differentiate once more:",
-                       "**5. Testi i derivatit të dytë.** Derivo edhe një herë:"))
+        st.markdown(tr("The tangent only increases on $[0^\\circ, 90^\\circ)$, so it takes the value $B/A$ once: there is "
+                       "**one** critical point.",
+                       "Tangjenti vetëm rritet në $[0^\\circ, 90^\\circ)$, prandaj e merr vlerën $B/A$ një herë: ka "
+                       "**një** pikë kritike."))
+
+        st.markdown(tr("**5. Monotonicity.** For $\\beta < 90^\\circ$ take out the positive factor $A\\cos\\beta$:",
+                       "**5. Monotonia.** Për $\\beta < 90^\\circ$ nxirr si faktor $A\\cos\\beta$, që është pozitiv:"))
+        _latex(r"E'(\beta) = A\cos\beta\left(\frac{B}{A} - \tan\beta\right)\quad\Rightarrow\quad "
+               rf"\begin{{cases}}\beta < {bs:.2f}^\circ: & E' > 0\ \text{{({tr('increasing', 'rritës')})}}\\"
+               rf"\beta > {bs:.2f}^\circ: & E' < 0\ \text{{({tr('decreasing', 'zbritës')})}}\end{{cases}}")
+        st.markdown(tr("Why does the sign of $E'$ decide this? The Mean Value Theorem: for $\\beta_1 < \\beta_2$ there is a "
+                       "$c$ between them with",
+                       "Pse vendos shenja e $E'$? Teorema e Lagranzhit (e vlerës së mesme): për $\\beta_1 < \\beta_2$ "
+                       "ekziston një $c$ midis tyre me"))
+        _latex(r"E(\beta_2) - E(\beta_1) = E'(c)\,(\beta_2 - \beta_1),")
+        st.markdown(tr("so if $E'$ is positive on the interval, then $E(\\beta_2) > E(\\beta_1)$.",
+                       "prandaj, nëse $E'$ është pozitiv në interval, atëherë $E(\\beta_2) > E(\\beta_1)$."))
+
+        st.markdown(tr("**6. Maximum and minimum.** $E$ rises up to $\\beta^*$ and then falls, so $\\beta^*$ is the **global "
+                       "maximum**. How high is it? Write $A\\cos\\beta + B\\sin\\beta = R\\cos(\\beta - "
+                       "\\beta^*)$ (harmonic addition). The cosine is at most $1$:",
+                       "**6. Maksimumi dhe minimumi.** $E$ rritet deri te $\\beta^*$ dhe pastaj zbret, prandaj $\\beta^*$ është "
+                       "**maksimumi global**. Sa i lartë është? Shkruaj $A\\cos\\beta + B\\sin\\beta = R\\cos(\\beta - "
+                       "\\beta^*)$ (mbledhja harmonike). Kosinusi është më së shumti $1$:"))
+        _latex(rf"E_{{\max}} = R + C = {R:,.2f} + {C:,.2f} = {d['e_max_cf']:,.2f}\ \text{{kWh}}")
+        st.markdown(tr("There is no other critical point, so the **minimum** is at an end of the domain. Compare the two:",
+                       "Nuk ka pikë tjetër kritike, prandaj **minimumi** është në një skaj. Krahaso të dy skajet:"))
+        _latex(rf"E(0^\circ) = A + C = {pt['e'][0]:,.2f},\qquad E(90^\circ) = B + C = {pt['e'][2]:,.2f}\ \text{{kWh}}"
+               rf"\;\Rightarrow\;\text{{{tr('minimum at', 'minimumi në')} }}{study['min']['tilt']:.0f}^\circ")
+
+        st.markdown(tr("**7. Second derivative and concavity.** Differentiate once more. On $[0^\\circ, 90^\\circ]$ sine and "
+                       "cosine are never negative and never both $0$, and $A, B > 0$, so $E'' < 0$ **everywhere**: $E$ is "
+                       "**concave**. At $\\beta^*$ this is the second-derivative test for a maximum:",
+                       "**7. Derivati i dytë dhe konkaviteti.** Derivo edhe një herë. Në $[0^\\circ, 90^\\circ]$ sinusi dhe "
+                       "kosinusi nuk janë kurrë negativë dhe kurrë të dy $0$, dhe $A, B > 0$, prandaj $E'' < 0$ **kudo**: "
+                       "$E$ është **konkav**. Në $\\beta^*$ ky është testi i derivatit të dytë për maksimum:"))
         _latex(rf"E''(\beta) = -A\cos\beta - B\sin\beta,\qquad E''(\beta^*) = -\sqrt{{A^2+B^2}} = -R = "
                rf"-{R:,.2f}\ \text{{kWh/rad}}^2")
         _latex(rf"\text{{{tr('per degree', 'për gradë')}: }}E''(\beta^*)\cdot\left(\frac{{\pi}}{{180}}\right)^2 = "
                rf"{d['d2_star_deg']:.3f}\ \text{{kWh/}}^\circ{{}}^2 < 0\;\Rightarrow\;"
                rf"\text{{{tr('maximum', 'maksimum')}}}")
-        st.markdown(tr("(Degrees: $\\beta$ in degrees is $\\frac{\\pi}{180}$ times radians, so each derivative "
+        st.markdown(tr("(Degrees: $1^\\circ = \\frac{\\pi}{180}$ rad, so by the chain rule each derivative "
                        "with respect to degrees gets one factor $\\frac{\\pi}{180}$.)",
-                       "(Gradët: $\\beta$ në gradë është $\\frac{\\pi}{180}$ herë radianët, prandaj çdo derivat sipas "
+                       "(Gradët: $1^\\circ = \\frac{\\pi}{180}$ rad, prandaj sipas rregullit të zinxhirit çdo derivat sipas "
                        "gradëve merr një faktor $\\frac{\\pi}{180}$.)"))
 
-        st.markdown(tr("**6. How high is the maximum?** Write $A\\cos\\beta + B\\sin\\beta = R\\cos(\\beta - "
-                       "\\beta^*)$ (harmonic addition). The cosine is at most $1$:",
-                       "**6. Sa i lartë është maksimumi?** Shkruaj $A\\cos\\beta + B\\sin\\beta = R\\cos(\\beta - "
-                       "\\beta^*)$ (mbledhja harmonike). Kosinusi është më së shumti $1$:"))
-        _latex(rf"E_{{\max}} = R + C = {R:,.2f} + {C:,.2f} = {d['e_max_cf']:,.2f}\ \text{{kWh}}")
+        st.markdown(tr("**8. Inflection.** An inflection point needs $E'' = 0$ and a change of sign. With $E'' = "
+                       "-R\\cos(\\beta - \\beta^*)$ this happens first $90^\\circ$ away from $\\beta^*$:",
+                       "**8. Pika e infleksionit.** Ajo kërkon $E'' = 0$ dhe ndryshim të shenjës. Me $E'' = "
+                       "-R\\cos(\\beta - \\beta^*)$ kjo ndodh së pari $90^\\circ$ larg nga $\\beta^*$:"))
+        _latex(rf"\beta^* \pm 90^\circ = {study['inflections'][0]:.2f}^\circ,\ {study['inflections'][1]:.2f}^\circ"
+               rf"\;\notin\;[0^\circ, 90^\circ]\;\Rightarrow\;\text{{{tr('no inflection point', 'nuk ka pikë infleksioni')}}}")
+
+        st.markdown(tr(f"**9. At your slider value $\\beta = {beta:g}^\\circ$** (per degree, factor $\\frac{{\\pi}}{{180}}$ "
+                       "for each derivative):",
+                       f"**9. Te vlera juaj $\\beta = {beta:g}^\\circ$** (për gradë, faktori $\\frac{{\\pi}}{{180}}$ për "
+                       "çdo derivat):"))
+        _latex(rf"E = {A:,.1f}\cos {beta:g}^\circ + {B:,.1f}\sin {beta:g}^\circ + {C:,.1f} = {d['e_cf']:,.1f}\ \text{{kWh}}")
+        _latex(rf"E' = \left(-{A:,.1f}\sin {beta:g}^\circ + {B:,.1f}\cos {beta:g}^\circ\right)\tfrac{{\pi}}{{180}} = "
+               rf"{d['d1_cf']:+.3f}\ \text{{kWh/}}^\circ,\qquad E'' = {d['d2_cf']:+.4f}\ \text{{kWh/}}^\circ{{}}^2")
+        st.markdown(tr("These proofs hold for the formula. The hour-by-hour computation sets hours with the sun behind the "
+                       "panel to $0$, which adds small kinks, so there the same properties were **checked** on a "
+                       "$1^\\circ$ grid, not proved.",
+                       "Këto vërtetime vlejnë për formulën. Llogaritja orë pas ore i bën $0$ orët kur dielli është pas "
+                       "panelit, gjë që shton thyerje të vogla, prandaj aty të njëjtat veti u **kontrolluan** në një "
+                       "rrjetë $1^\\circ$, nuk u vërtetuan."))
+
+
+def optimization_1d(beta: float, d: dict[str, Any], best: dict[str, Any]) -> None:
+    """Best tilt from E′(β) = 0, steps 1–5 with the numbers of the current slider."""
+    bs = d["beta_star"]
+    path = d["newton"]
+
+    with st.expander(tr("Step by step: best tilt from E′(β) = 0 ", "Hap pas hapi: pjerrësia më e mirë nga E′(β) = 0 ")
+                     + _follow("slider")):
+        st.markdown(tr("**1. The question.** Which tilt $\\beta$ gives the most energy per year? $E(\\beta)$ is a "
+                       "function of one variable; at a maximum the derivative is $0$ and the second derivative is "
+                       "negative.",
+                       "**1. Pyetja.** Cila pjerrësi $\\beta$ jep më shumë energji në vit? $E(\\beta)$ është funksion "
+                       "i një ndryshoreje; në maksimum derivati është $0$ dhe derivati i dytë është negativ."))
+
+        st.markdown(tr("**2. The formula's answer.** Without the clip (sun behind the panel) $E(\\beta) = A\\cos\\beta + "
+                       "B\\sin\\beta + C$, and $E' = 0$ can be solved by hand (derived in the Function study tab):",
+                       "**2. Përgjigjja e formulës.** Pa prerjen (dielli pas panelit) $E(\\beta) = A\\cos\\beta + "
+                       "B\\sin\\beta + C$, dhe $E' = 0$ zgjidhet me dorë (nxjerrja te skeda Studimi i funksionit):"))
+        _latex(rf"\beta^* = \arctan\frac{{B}}{{A}} = {bs:.2f}^\circ,\qquad E_{{\max}} = {d['e_max_cf']:,.2f}\ \text{{kWh}},"
+               rf"\qquad E''(\beta^*) = {d['d2_star_deg']:.3f}\ \text{{kWh/}}^\circ{{}}^2")
 
         diff = bs - best["brent_tilt"]
-        st.markdown(tr("**7. Check with the real computation.** In some hours the sun is behind the panel "
+        st.markdown(tr("**3. Check with the real computation.** In some hours the sun is behind the panel "
                        "($\\cos\\theta < 0$); those hours give $0$, not a negative number, which the formula above "
                        "does not know. The project therefore also computes $E(\\beta)$ hour by hour and maximises it "
                        f"numerically (Brent's method): **{best['brent_tilt']:.2f}°**, {best['brent_kwh']:,.1f} kWh, "
                        f"{best['gain_vs_flat_pct']:+.1f} % compared with a flat panel. The formula is off by only "
                        f"{abs(diff):.2f}°: it explains the answer, the computation refines it.",
-                       "**7. Kontrollo me llogaritjen e vërtetë.** Në disa orë dielli është pas panelit "
+                       "**3. Kontrollo me llogaritjen e vërtetë.** Në disa orë dielli është pas panelit "
                        "($\\cos\\theta < 0$); këto orë japin $0$, jo numër negativ, gjë që formula më sipër nuk e di. "
                        "Prandaj projekti e llogarit $E(\\beta)$ edhe orë pas ore dhe e maksimizon numerikisht "
                        f"(metoda e Brentit): **{best['brent_tilt']:.2f}°**, {best['brent_kwh']:,.1f} kWh, "
@@ -770,13 +845,13 @@ def optimization_1d(beta: float, d: dict[str, Any], best: dict[str, Any]) -> Non
 
         if lang() == "sq":
             move = "rrite" if d["d1_grid"] > 0.05 else "zvogëloje" if d["d1_grid"] < -0.05 else "mbaje"
-            st.markdown(f"**8. Te vlera juaj $\\beta = {beta}^\\circ$.** Në lakoren orë pas ore (diferenca qendrore, "
+            st.markdown(f"**4. Te vlera juaj $\\beta = {beta}^\\circ$.** Në lakoren orë pas ore (diferenca qendrore, "
                         f"rrjetë $1^\\circ$): E = {d['e_grid']:,.1f} kWh, $E' = {d['d1_grid']:+.2f}$ kWh/°, prandaj "
                         f"**{move}** pjerrësinë. Sa? Metoda e Njutonit gjen ku $E' = 0$ (skeda Njutoni, e zbatuar te "
                         "$E'$ në vend të $f$):")
         else:
             move = "increase" if d["d1_grid"] > 0.05 else "decrease" if d["d1_grid"] < -0.05 else "keep"
-            st.markdown(f"**8. At your slider value $\\beta = {beta}^\\circ$.** On the hour-by-hour curve "
+            st.markdown(f"**4. At your slider value $\\beta = {beta}^\\circ$.** On the hour-by-hour curve "
                         f"(central differences, $1^\\circ$ grid): E = {d['e_grid']:,.1f} kWh, "
                         f"$E' = {d['d1_grid']:+.2f}$ kWh/°, so **{move}** the tilt. How far? Newton's method finds "
                         "where $E' = 0$ (the Newton tab, applied to $E'$ instead of $f$):")
@@ -795,9 +870,9 @@ def optimization_1d(beta: float, d: dict[str, Any], best: dict[str, Any]) -> Non
 
         lo, hi = bs - d["band_half"], bs + d["band_half"]
         band = best["band_within"]["1pct"]
-        st.markdown(tr("**9. The top is flat.** Second-order Taylor polynomial at $\\beta^*$ "
+        st.markdown(tr("**5. The top is flat.** Second-order Taylor polynomial at $\\beta^*$ "
                        "($E'(\\beta^*) = 0$):",
-                       "**9. Maja është e sheshtë.** Polinomi i Tejlorit i rendit të dytë në $\\beta^*$ "
+                       "**5. Maja është e sheshtë.** Polinomi i Tejlorit i rendit të dytë në $\\beta^*$ "
                        "($E'(\\beta^*) = 0$):"))
         _latex(rf"E(\beta^*+\Delta) \approx E_{{\max}} + \tfrac12 E''(\beta^*)\Delta^2 \;\Rightarrow\; "
                rf"1\,\%\text{{ {tr('loss at', 'humbje në')} }}\Delta = "
