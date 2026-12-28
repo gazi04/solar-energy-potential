@@ -116,3 +116,59 @@ def test_tilt_steps_closed_form_and_newton():
     assert d["band_half"] == pytest.approx(9.55, abs=0.01)  # 1 % loss band from the Taylor polynomial
     d = optimize.tilt_steps(abc, tilts, kwh, 45)
     assert d["d1_cf"] == pytest.approx(d["d1_grid"], abs=0.01)  # grid = closed form here
+
+
+# --- function study: every property of E(β) through its derivatives ------------
+
+ABC = {"A": 4385.2948, "B": 2477.6044, "C": 1952.8562}
+
+
+def test_closed_form_derivatives_match_central_differences():
+    b, h = np.linspace(1, 89, 45), 1e-3
+    d1, d2 = optimize.closed_form_derivatives(ABC, b)
+    e0, ep, em = (optimize.closed_form_curve(ABC, x) for x in (b, b + h, b - h))
+    np.testing.assert_allclose(d1, (ep - em) / (2 * h), atol=1e-5)
+    np.testing.assert_allclose(d2, (ep - 2 * e0 + em) / h**2, atol=1e-2)
+
+
+def test_function_study_values():
+    st = optimize.function_study(ABC)
+    assert st["beta_star"] == pytest.approx(29.466, abs=1e-3)
+    assert st["points"]["e"] == pytest.approx([6338.15, 6989.65, 4430.46], abs=0.01)
+    assert st["points"]["d1"] == pytest.approx([43.24, 0, -76.54], abs=0.01)
+    assert st["points"]["d1"][1] == pytest.approx(0, abs=1e-10)
+    assert st["points"]["d2"][1] == pytest.approx(-1.534, abs=1e-3)
+    assert st["R"] == pytest.approx(5036.80, abs=0.01) and st["tan_star"] == pytest.approx(0.5650, abs=1e-4)
+    assert st["min"] == {"tilt": 90.0, "kwh": pytest.approx(4430.46, abs=0.01)}
+    assert st["inflections"] == pytest.approx([-60.53, 119.47], abs=0.01)
+    assert st["zeros"] == pytest.approx([-83.35, 142.28], abs=0.01)
+    np.testing.assert_allclose(optimize.closed_form_curve(ABC, st["zeros"]), 0, atol=1e-8)
+    np.testing.assert_allclose(optimize.closed_form_derivatives(ABC, st["inflections"])[1], 0, atol=1e-12)
+    assert optimize.closed_form_curve(ABC, st["same_as_flat"]) == pytest.approx(st["points"]["e"][0])
+
+
+def test_function_study_agrees_with_brute_force():
+    st = optimize.function_study(ABC)
+    b = np.linspace(0, 90, 9001)
+    e = optimize.closed_form_curve(ABC, b)
+    assert b[np.argmax(e)] == pytest.approx(st["max"]["tilt"], abs=0.01)
+    assert b[np.argmin(e)] == st["min"]["tilt"]
+    assert (np.diff(e[b <= st["beta_star"]]) > 0).all() and (np.diff(e[b >= st["beta_star"]]) < 0).all()
+    assert (e > 0).all() and (optimize.closed_form_derivatives(ABC, b)[1] < 0).all()
+
+
+def test_function_study_other_coefficients():
+    assert optimize.function_study({"A": 1.0, "B": 2.0, "C": 0.5})["min"]["tilt"] == 0  # B > A: flat is the minimum
+    assert optimize.function_study({"A": 1.0, "B": 2.0, "C": 10.0})["zeros"] == []  # C > R: never 0
+    for bad in ({"A": 0.0, "B": 1.0, "C": 1.0}, {"A": 1.0, "B": -1.0, "C": 1.0}):
+        with pytest.raises(ValueError):
+            optimize.function_study(bad)
+
+
+def test_curve_check():
+    good = optimize.curve_check(optimize.closed_form_curve(ABC))
+    assert good["increasing_before"] and good["decreasing_after"] and good["concave"]
+    assert good["peak_tilt"] == 29 and good["min_tilt"] == 90
+    humps = optimize.curve_check(np.sin(np.deg2rad(6 * optimize.TILTS)))
+    assert not (humps["increasing_before"] and humps["decreasing_after"])
+    assert not humps["concave"]

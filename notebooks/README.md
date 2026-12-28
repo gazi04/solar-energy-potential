@@ -43,10 +43,12 @@ data work. Summary, Limitations and One-line answers sections carry no label.
 | 1 | trigonometric functions | 01 § 2; 02 § 1–2; 04 § 10 | sun elevation within 0.32° of pvlib SPA (course formulas); cos θ, POA |
 | 1 | polynomial, rational, log functions | 02 § 3; 04 § 1, 18, 19 | linear power model; cell temperature vs wind; payback T = C/(E·v); log closed form |
 | 2–3 | limits, asymptotes | 04 § 1, 19 | cell temperature asymptote; series limit S/(1 + r − g) |
+| 2–3, 4–5 | continuity, Mean Value Theorem | 03 § 2.1–2.2 | E(β) is continuous on [0°, 90°]; sign of E′ ⇒ monotonicity |
 | 4–5 | derivatives, chain rule, implicit differentiation | 01 § 4; 03 § 2; 04 § 2, 12, 18, 26 | dα/dt = 0 at noon; dE/dβ; ∂T/∂G, ∂T/∂W; Hessian |
 | 6 | Newton's method | 01 § 3; 04 § 20 | sunrise in 3 iterations; payback year in 4 |
 | 6 | linear approximation, L'Hôpital | 04 § 3, 19, 25 | tangent line γ; q → 1 limit; cos ≈ 1 − h²/2 |
-| 6 | max/min, critical points, concavity | 03 § 1–2; 04 § 12, 26 | E″ < 0; second-derivative test; P″ = −296 W/h² at noon |
+| 6 | Extreme Value Theorem, max/min, critical points, monotonicity, concavity, inflection | 03 § 1–2 (full function study: 2.1–2.4); 04 § 12, 26 | E(β) increasing to 29.5°, then decreasing; E″ < 0; second-derivative test; P″ = −296 W/h² at noon |
+| 7 | curve sketching | 03 § 2.1–2.4 | sign table of E′, E″ and E; figure 23 |
 | 7 | optimization | 03 § 1, 3; 04 § 7, 11, 14 | best tilt 30° (+10.4 % vs flat); 30.2° / 179.6° |
 | 8–9 | antiderivatives, Fundamental Theorem | 02 § 4; 04 § 28 | exact H0; parabola area (4/3)·P₀·s₀ |
 | 8–9 | numerical integration, sums | 02 § 5–7; 04 § 4, 5, 17, 21 | trapezoid O(h²) vs Simpson O(h⁴); 6,977 kWh/yr at 35° |
@@ -58,4 +60,4 @@ data work. Summary, Limitations and One-line answers sections carry no label.
 | first lecture | linear regression, random forest | 03 § 5 | linear R² 0.83 on 2023 |
 
 Not covered: week 11 (integration techniques, improper integrals), week 12 (complex numbers),
-week 13 (area between curves, volumes, arc length), and the Mean Value Theorem (weeks 4–5).
+and week 13 (area between curves, volumes, arc length).

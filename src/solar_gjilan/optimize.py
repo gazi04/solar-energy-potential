@@ -22,6 +22,8 @@
    E'(β) = −R sin(β − β*) = 0 only at β*, and E''(β) = −(E − C) < 0: concave, one
    maximum. This proof holds for the unclipped model; with the clip max(0, ·) the
    real E is checked numerically (``np.gradient``: E'' < 0 on the whole grid).
+   ``function_study`` collects every property of E(β) (monotonicity, extremes, concavity,
+   inflection, zeros); ``curve_check`` asks the same of the real curve.
 
 Run ``uv run python -m solar_gjilan.optimize`` to print the summary and write
 ``data/processed/optimize_summary.json``.
@@ -193,6 +195,74 @@ def closed_form_curve(abc: pd.Series | dict[str, float], tilts: Any = TILTS) -> 
     return abc["A"] * np.cos(b) + abc["B"] * np.sin(b) + abc["C"]
 
 
+def closed_form_derivatives(abc: pd.Series | dict[str, float], tilts: Any = TILTS) -> tuple[np.ndarray, np.ndarray]:
+    """Exact E'(β) [kWh/deg] and E''(β) [kWh/deg²] of the unclipped model (chain rule factor π/180 per derivative)."""
+    k = np.pi / 180
+    b = np.asarray(tilts, dtype=float) * k
+    d1 = (-abc["A"] * np.sin(b) + abc["B"] * np.cos(b)) * k
+    d2 = -(abc["A"] * np.cos(b) + abc["B"] * np.sin(b)) * k**2
+    return d1, d2
+
+
+def function_study(abc: pd.Series | dict[str, float]) -> dict[str, Any]:
+    """Properties of E(β) = A cos β + B sin β + C on [0°, 90°], found through its derivatives.
+
+    For A, B > 0 (checked) β* = atan(B/A) lies inside the domain and is the only critical point:
+    E' > 0 before it (increasing) and E' < 0 after it (decreasing), so it is the global maximum and the
+    minimum is the smaller endpoint. E'' = −(A cos β + B sin β) < 0 on the whole domain: concave, no
+    inflection. ``inflections`` (β* ± 90°) and ``zeros`` (β* ± arccos(−C/R), empty if there are none)
+    are the nearest ones and lie outside the domain. ``same_as_flat`` = 2β*: E is symmetric about β*.
+    β* is computed from A and B, because a stored rounded value does not make E' exactly 0.
+    """
+    a, b, c = float(abc["A"]), float(abc["B"]), float(abc["C"])
+    if a <= 0 or b <= 0:
+        raise ValueError(f"the study needs A > 0 and B > 0, got A = {a}, B = {b}")
+    lo, hi = float(TILTS[0]), float(TILTS[-1])
+    r = float(np.hypot(a, b))
+    star = float(np.rad2deg(np.arctan2(b, a)))
+    points = np.array([lo, star, hi])
+    e = closed_form_curve({"A": a, "B": b, "C": c}, points)
+    d1, d2 = closed_form_derivatives({"A": a, "B": b}, points)
+    i_min = 0 if e[0] <= e[2] else 2
+    half = float(np.rad2deg(np.arccos(-c / r))) if abs(c) <= r else None
+    return {
+        "domain": [lo, hi],
+        "R": r,
+        "tan_star": b / a,
+        "beta_star": star,
+        "points": {"tilt": points.tolist(), "e": e.tolist(), "d1": d1.tolist(), "d2": d2.tolist()},
+        "increasing": [lo, star],
+        "decreasing": [star, hi],
+        "max": {"tilt": star, "kwh": float(e[1])},
+        "min": {"tilt": float(points[i_min]), "kwh": float(e[i_min])},
+        "inflections": [star - 90, star + 90],
+        "zeros": [] if half is None else [star - half, star + half],
+        "same_as_flat": 2 * star,
+    }
+
+
+def curve_check(kwh: np.ndarray, tilts: np.ndarray = TILTS) -> dict[str, Any]:
+    """Monotonicity and concavity of a computed curve on an even grid (a check on the grid, not a proof).
+
+    Uses the steps ``np.diff(kwh)`` and the second differences ``np.diff(kwh, 2)``. ``derivatives`` applies
+    ``np.gradient`` twice, which is one-sided at the ends and gives false E'' values there.
+    """
+    kwh, tilts = np.asarray(kwh, dtype=float), np.asarray(tilts, dtype=float)
+    i = int(np.argmax(kwh))
+    step = np.diff(kwh)
+    d2 = np.diff(kwh, 2) / float(tilts[1] - tilts[0]) ** 2
+    return {
+        "peak_tilt": float(tilts[i]),
+        "peak_kwh": float(kwh[i]),
+        "increasing_before": bool((step[:i] > 0).all()),
+        "decreasing_after": bool((step[i:] < 0).all()),
+        "min_tilt": float(tilts[np.argmin(kwh)]),
+        "min_kwh": float(kwh.min()),
+        "d2_range": [float(d2.min()), float(d2.max())],
+        "concave": bool((d2 < 0).all()),
+    }
+
+
 def derivatives(e: np.ndarray, tilts: np.ndarray = TILTS) -> dict[str, np.ndarray]:
     """E'(β) [kWh/deg] and E''(β) [kWh/deg²] by central differences (``np.gradient``)."""
     d1 = np.gradient(e, tilts)
@@ -215,10 +285,10 @@ def tilt_steps(abc: dict[str, float], tilts: np.ndarray, kwh: np.ndarray, beta: 
     k = np.pi / 180
 
     def d1(x: float) -> float:
-        return (-a * np.sin(x * k) + b * np.cos(x * k)) * k
+        return float(closed_form_derivatives(abc, x)[0])
 
     def d2(x: float) -> float:
-        return -(a * np.cos(x * k) + b * np.sin(x * k)) * k**2
+        return float(closed_form_derivatives(abc, x)[1])
 
     path = [float(beta)]
     for _ in range(6):

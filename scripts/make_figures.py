@@ -30,6 +30,7 @@ def main() -> None:
 
     ds = model.daily_dataset(hourly, daily)
     cal = prob.calibrate(ds)
+    opt = optimize.build_summary(hourly, daily)
     figures = {
         "fig01_summer_vs_winter_day": plots.summer_vs_winter_day(flat, summer, winter),
         "fig02_monthly_energy": plots.monthly_energy(flat, tilted, cfg.REF_TILT),
@@ -46,7 +47,7 @@ def main() -> None:
         "fig11_poa_validation": plots.poa_validation(hourly),
         "fig12_integration_error": plots.integration_error(),
         "fig13_yearly_energy": plots.yearly_energy(energy.validation(hourly, daily)),
-        "fig14_tilt_optimization": plots.tilt_optimization(optimize.build_summary(hourly, daily)),
+        "fig14_tilt_optimization": plots.tilt_optimization(opt),
         "fig15_regression": plots.regression(model.predictions(ds), model.ablation(ds)),
         "fig16_clearsky_reference": plots.clearsky_reference(ds),
         "fig17_daily_distribution": plots.daily_distribution(cal, prob.beta_fits(cal)),
@@ -55,6 +56,7 @@ def main() -> None:
         "fig20_orientation": plots.orientation(ori.build_summary(hourly, daily)),
         "fig21_payback": plots.payback(pay.build_summary(hourly, daily)),
         "fig22_taylor_noon": plots.taylor_noon(taylor.build_summary()),
+        "fig23_function_study": plots.function_study(opt),
     }
     for name, fig in figures.items():
         print(f"saved {plots.save(fig, name).relative_to(cfg.ROOT)}")

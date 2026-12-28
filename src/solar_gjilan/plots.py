@@ -813,6 +813,80 @@ def tilt_optimization(opt: dict) -> Figure:
     return fig
 
 
+def function_study(opt: dict, beta: float | None = None) -> Figure:
+    """Figure 23: E(β), E′(β) and E″(β) under each other: where E rises, peaks, falls and how it bends.
+
+    ``opt`` is ``optimize.build_summary()`` (or the loaded ``optimize_summary.json``). Solid = closed form
+    (no clip), dashed = hourly data (steps and second differences of the 1° grid). With ``beta`` (the app's
+    slider) that tilt is marked in all three panels, with the tangent on E, and the figure is lower.
+    """
+    from solar_gjilan import optimize
+
+    apply_style()
+    abc = opt["closed_form_year"]
+    st = optimize.function_study(abc)
+    tilts = np.asarray(opt["grid"]["tilt"], dtype=float)
+    kwh = np.asarray(opt["grid"]["kwh"], dtype=float)
+    d1, d2 = optimize.closed_form_derivatives(abc, tilts)
+    star, (lo, hi) = st["beta_star"], st["domain"]
+    pt = st["points"]
+
+    fig, axes = plt.subplots(3, 1, figsize=(8, 8.6 if beta is None else 6.8), sharex=True, gridspec_kw={"height_ratios": [1.5, 1, 1]})
+    for ax in axes:
+        ax.axvspan(lo, star, color=BLUE_RAMP[0], alpha=0.45, linewidth=0)
+        ax.axvline(star, color=SERIES[1], linewidth=1.2, linestyle=":")
+    ax1, ax2, ax3 = axes
+    dash = {"color": TEXT_2, "linestyle": "--", "linewidth": 1.2, "label": "hourly data"}
+
+    ax1.plot(tilts, optimize.closed_form_curve(abc, tilts), color=SERIES[0], label="A cos β + B sin β + C")
+    ax1.plot(tilts, kwh, **dash)
+    ax1.plot([star], [pt["e"][1]], "o", color=SERIES[1], markersize=8, markeredgecolor=SURFACE, zorder=5)
+    ax1.plot([lo, hi], [pt["e"][0], pt["e"][2]], "o", color=TEXT, markersize=6, markeredgecolor=SURFACE, zorder=5,
+             clip_on=False)
+    ax1.annotate(f"maximum {star:.1f}°: {pt['e'][1]:,.0f} kWh", (star, pt["e"][1]), xytext=(8, 9),
+                 textcoords="offset points", fontsize=8.5, color=TEXT)
+    ax1.annotate(f"E(0°) = {pt['e'][0]:,.0f}", (lo, pt["e"][0]), xytext=(8, -14), textcoords="offset points",
+                 fontsize=8.5, color=TEXT)
+    ax1.annotate(f"E(90°) = {pt['e'][2]:,.0f}", (hi, pt["e"][2]), xytext=(-12, -4), textcoords="offset points",
+                 ha="right", fontsize=8.5, color=TEXT)
+    ax1.set_ylim(4100, 7450)
+    ax1.text((lo + star) / 2, 5150, "increasing", ha="center", fontsize=10, color=TEXT_2)
+    ax1.text((star + hi) / 2, 5150, "decreasing", ha="center", fontsize=10, color=TEXT_2)
+    ax1.set_ylabel("E (kWh per year)")
+    ax1.set_title("E(β): rises to β*, then falls")
+    ax1.legend(loc="lower left", fontsize=8)
+
+    ax2.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax2.plot(tilts, d1, color=SERIES[0])
+    ax2.plot((tilts[1:] + tilts[:-1]) / 2, np.diff(kwh) / np.diff(tilts), **dash)
+    ax2.plot([star], [0], "o", color=SERIES[1], markersize=8, markeredgecolor=SURFACE, zorder=5)
+    ax2.text(star / 2, -45, "E′ > 0", ha="center", fontsize=10, color=TEXT_2)
+    ax2.text((star + hi) / 2, 22, "E′ < 0", ha="center", fontsize=10, color=TEXT_2)
+    ax2.set_ylabel("E′ (kWh per °)")
+    ax2.set_title("E′(β): + before β*, 0 at β*, − after")
+
+    ax3.axhline(0, color=TEXT_2, linewidth=0.8)
+    ax3.plot(tilts, d2, color=SERIES[0])
+    ax3.plot(tilts[1:-1], np.diff(kwh, 2) / np.diff(tilts)[0] ** 2, **dash)
+    ax3.set_ylim(-1.8, 0.25)
+    ax3.set_xlim(lo, hi)
+    ax3.set_ylabel("E″ (kWh per °²)")
+    ax3.set_xlabel("Tilt β (°), south-facing")
+    ax3.set_title("E″(β) < 0 everywhere: concave, no inflection")
+    if beta is not None:
+        e_b = float(optimize.closed_form_curve(abc, beta))
+        s_b, c_b = (float(v) for v in optimize.closed_form_derivatives(abc, beta))
+        w = np.clip([beta - 14, beta + 14], lo, hi)
+        ax1.plot(w, e_b + s_b * (w - beta), color=SERIES[2], linewidth=2, label=f"tangent, slope {s_b:+.1f} kWh/°")
+        for ax, y in zip(axes, (e_b, s_b, c_b)):
+            ax.axvline(beta, color=SERIES[2], linewidth=1)
+            ax.plot([beta], [y], "o", color=SERIES[2], markersize=9, markeredgecolor=SURFACE, zorder=6, clip_on=False)
+        ax1.legend(loc="lower left", fontsize=8)
+    fig.align_ylabels(axes)
+    fig.tight_layout()
+    return fig
+
+
 def regression(pred: pd.DataFrame, ablation: pd.DataFrame) -> Figure:
     """Figure 15: predicted vs actual daily kWh (test 2023), residuals, and what each feature adds."""
     apply_style()
