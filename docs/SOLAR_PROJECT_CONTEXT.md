@@ -107,7 +107,8 @@ on a tilted panel, and numerical integration (trapezoid and Simpson, tested agai
 integral from the Fundamental Theorem) turned power into energy. A 5 kWp system at 35° was
 estimated at 6,977 kWh per year at 25 °C, 6.5 % above the official PVGIS estimate; a cell
 temperature model (a rational function of wind) brought this to 6,700 kWh and the gap to 2.2 %.
-Maximising the yearly energy, first over the tilt and then over tilt and direction with
+The yearly energy as a function of the tilt was studied through its derivatives: it rises to a
+single maximum, then falls, and is concave. Maximising it, first over the tilt and then over tilt and direction with
 gradient and Hessian, gave 30° facing south, 10.4 % more than a flat panel, with a flat top: any
 south roof between 22° and 40° lost less than 1 %. Least squares on weather features predicted
 daily energy with R² 0.83 on an unseen year, and 21 % of days were "bad" (below 30 % of a clear

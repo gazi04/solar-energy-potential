@@ -19,7 +19,8 @@ on a tilted panel, and numerical integration (trapezoid and Simpson, tested agai
 integral from the Fundamental Theorem) turned power into energy. A 5 kWp system at 35° was
 estimated at 6,977 kWh per year at 25 °C, 6.5 % above the official PVGIS estimate; a cell
 temperature model (a rational function of wind) brought this to 6,700 kWh and the gap to 2.2 %.
-Maximising the yearly energy, first over the tilt and then over tilt and direction with
+The yearly energy as a function of the tilt was studied through its derivatives: it rises to a
+single maximum, then falls, and is concave. Maximising it, first over the tilt and then over tilt and direction with
 gradient and Hessian, gave 30° facing south, 10.4 % more than a flat panel, with a flat top: any
 south roof between 22° and 40° lost less than 1 %. Least squares on weather features predicted
 daily energy with R² 0.83 on an unseen year, and 21 % of days were "bad" (below 30 % of a clear
@@ -85,7 +86,7 @@ uv run python -m solar_gjilan.orientation   # best tilt + azimuth (~60 s)       
 uv run python -m solar_gjilan.payback       # payback, NPV, IRR, LCOE (~5 s)        → payback_summary.json
 uv run python -m solar_gjilan.taylor        # Taylor approximation near noon (~8 s) → taylor_summary.json
 
-# 3. figures → reports/figures/fig01–fig22.png (computed from data/processed/, not from the JSON files)
+# 3. figures → reports/figures/fig01–fig23.png (computed from data/processed/, not from the JSON files)
 uv run python scripts/make_figures.py
 
 # 4. notebooks (re-run top to bottom, outputs saved in place; run guide: notebooks/README.md)
@@ -93,6 +94,7 @@ for nb in notebooks/0*.ipynb; do uv run jupyter nbconvert --to notebook --execut
 
 # 5. report → reports/report.pdf (pandoc → Typst, ~5 s; uses reports/figures/)
 uv run python scripts/build_report.py
+uv run python scripts/build_report_sq.py    # academic report in Albanian → Gazmend_Halili_Potenciali_Diellor_Gjilan.docx
 ```
 
 Where each figure is used:
@@ -102,7 +104,7 @@ Where each figure is used:
 | fig01–fig03 | first look at the data | `00_first_look` |
 | fig04–fig09 | sun position, Newton sunrise, derivatives, data quality | `01_sun_geometry_and_cleaning` |
 | fig10–fig13 | dot product, tilted irradiance, integration error, yearly energy | `02_power_and_integrals` |
-| fig14–fig18 | optimal tilt, regression, clear-sky reference, bad days | `03_optimization_regression_probability` |
+| fig14–fig18, fig23 | optimal tilt, regression, clear-sky reference, bad days, function study of E(β) | `03_optimization_regression_probability` |
 | fig19–fig22 | temperature, orientation, payback, Taylor near noon | `04_temperature_azimuth_payback` |
 
 ## Interactive app
@@ -111,7 +113,7 @@ Where each figure is used:
 PYTHONPATH=src uv run streamlit run app/Home.py   # http://localhost:8501, needs the JSON summaries from step 2
 ```
 
-Three pages: **Results** (mounting, tilt, azimuth, tariff, cost → yearly kWh, payback, NPV, IRR, bad-day probability), **Math** (8 tabs, one per course topic, each with a "Step by step" derivation using the slider's numbers) and **Presentation** (the final talk in 12 steps with Back/Next and live sliders; `http://localhost:8501/presentation?step=7` starts at step 7; same storyline as `reports/slides/final.pdf`). `PYTHONPATH=src` makes edits in `src/solar_gjilan` reload without a restart.
+Three pages: **Results** (mounting, tilt, azimuth, tariff, cost → yearly kWh, payback, NPV, IRR, bad-day probability), **Math** (9 tabs: first the function study of E(β), then one per course topic, each with a "Step by step" derivation using the slider's numbers) and **Presentation** (the final talk in 12 steps with Back/Next and live sliders; `http://localhost:8501/presentation?step=7` starts at step 7; same storyline as `reports/slides/final.pdf`). `PYTHONPATH=src` makes edits in `src/solar_gjilan` reload without a restart.
 
 ## Tests and type check
 
@@ -137,13 +139,13 @@ Before presenting: `uv run python scripts/preflight.py` checks everything the ta
 
 ```
 src/solar_gjilan/   config, download, data, sun, clean, derivatives, power, energy, optimize, model, probability, temperature, orientation, payback, taylor, plots
-app/                Streamlit app: Results, Math (8 tabs with step-by-step math), Presentation (final talk)
+app/                Streamlit app: Results, Math (9 tabs with step-by-step math), Presentation (final talk)
 scripts/            figure generation, report build, presentation preflight
 notebooks/          narrative notebooks, one per milestone (run guide + syllabus coverage map in notebooks/README.md)
 tests/              pytest, small fixtures from real data
 data/raw/           cached downloads, one folder per source (CSV + .meta.json)
 data/processed/     cleaned tables and *_summary.json results
-reports/            report (report.md → report.pdf), figures, slides
+reports/            report (report.md → report.pdf), academic report in Albanian (report_sq.md → Word file in the root), figures, slides
 docs/               project context, roadmap, milestone plans, presentation Q&A
 ```
 

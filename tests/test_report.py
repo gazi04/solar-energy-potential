@@ -14,7 +14,10 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+
+from solar_gjilan import optimize
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
@@ -144,6 +147,55 @@ def test_number_in_report(name: str, path: str, template: str, transform: Callab
 
 def test_temperature_gap_to_pvcalc() -> None:
     assert f"+{_waterfall_gap():.1f} %" in _report_text()
+
+
+def test_function_study_in_report() -> None:
+    """Section "Optimal tilt": the sign table and the quoted properties match optimize.function_study, and
+    the hourly curve still behaves as the text says."""
+    st = optimize.function_study(_get("optimize", "closed_form_year"))
+    pt, text = st["points"], _report_text()
+    star = f"{st['beta_star']:.1f}°"
+
+    def signed(x: float, nd: int) -> str:
+        return f"{x:+.{nd}f}".replace("-", "−")
+
+    e0, e_max, e90 = (f"{e:,.0f}" for e in pt["e"])
+    d1, d2 = [signed(x, 1) for x in pt["d1"]], [signed(x, 2) for x in pt["d2"]]
+    assert st["min"]["tilt"] == 90
+    c = f"{_get('optimize', 'closed_form_year|C'):,.0f}".replace(",", "{,}")
+    grid = _get("optimize", "grid")
+    check = optimize.curve_check(grid["kwh"], grid["tilt"])
+    assert check["increasing_before"] and check["decreasing_after"] and check["concave"]
+    assert check["min_tilt"] == 90
+    for expected in (
+        f"| 0° | (0°, {star}) | {star} | ({star}, 90°) | 90° |",
+        f"| {d1[0]} | $+$ | 0 | $-$ | {d1[2]} |",
+        f"| {d2[0]} | $-$ | {d2[1]} | $-$ | {d2[2]} |",
+        f"| {e0} | increasing | {e_max} (max) | decreasing | {e90} (min) |",
+        f"$C = {c}$ kWh",
+        f"= {st['inflections'][1]:.1f}°, outside the domain",
+        f"({pt['d1'][0]:.0f} kWh per degree at 0°)",
+        f"down to {check['min_kwh']:,.0f} kWh at 90°",
+    ):
+        assert expected in text, expected
+    flat_again = float(np.interp(-grid["kwh"][0], -np.array(grid["kwh"][30:]), grid["tilt"][30:]))
+    assert f"than about {st['same_as_flat']:.0f}–{flat_again:.0f}° produces less" in text
+
+
+def test_sign_table_on_slide_7() -> None:
+    """The talk quotes the same function study (reports/slides/final.md, slide 7 = Presentation step 7)."""
+    st = optimize.function_study(_get("optimize", "closed_form_year"))
+    pt, text = st["points"], (REPORTS / "slides" / "final.md").read_text()
+    d1 = [f"{x:+.1f}".replace("-", "−") for x in pt["d1"]]
+    d2 = [f"{x:+.2f}".replace("-", "−") for x in pt["d2"]]
+    e0, e_max, e90 = (f"{e:,.0f}" for e in pt["e"])
+    for row in (
+        f"| β | 0° | | {st['beta_star']:.1f}° | | 90° |",
+        f"| E′ | {d1[0]} | + | 0 | − | {d1[2]} |",
+        f"| E″ | {d2[0]} | − | {d2[1]} | − | {d2[2]} |",
+        f"| E | {e0} | ↗ | {e_max} max | ↘ | {e90} min |",
+    ):
+        assert row in text, row
 
 
 def _report_abstract() -> str:

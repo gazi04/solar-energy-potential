@@ -16,7 +16,8 @@ abstract: |
   integral from the Fundamental Theorem) turned power into energy. A 5 kWp system at 35° was
   estimated at 6,977 kWh per year at 25 °C, 6.5 % above the official PVGIS estimate; a cell
   temperature model (a rational function of wind) brought this to 6,700 kWh and the gap to 2.2 %.
-  Maximising the yearly energy, first over the tilt and then over tilt and direction with
+  The yearly energy as a function of the tilt was studied through its derivatives: it rises to a
+  single maximum, then falls, and is concave. Maximising it, first over the tilt and then over tilt and direction with
   gradient and Hessian, gave 30° facing south, 10.4 % more than a flat panel, with a flat top: any
   south roof between 22° and 40° lost less than 1 %. Least squares on weather features predicted
   daily energy with R² 0.83 on an unseen year, and 21 % of days were "bad" (below 30 % of a clear
@@ -68,7 +69,7 @@ covered.
 | How much light reaches a tilted panel? | vectors, dot product | 1, first lecture | @sec:vectors |
 | How much power, and how much does heat cost? | linear and rational functions, partial derivatives, linear approximation | 1–6 | @sec:power |
 | How many kWh per day and per year? | antiderivative, Fundamental Theorem, trapezoid, Simpson | 8–9 | @sec:integrals |
-| Which tilt gives the most energy? | critical points, concavity, optimization | 6–7 | @sec:tilt |
+| Which tilt gives the most energy? | function study with E′ and E″: monotonicity, extremes, concavity; optimization | 2–7 | @sec:tilt |
 | Which direction? What does a wrong angle cost? | partial derivatives, Hessian, Taylor expansion | 4–7 | @sec:azimuth |
 | Can the weather predict daily energy? | least squares, normal equations, random forest | first lecture | @sec:regression |
 | How often is a day bad, and for how long? | maximum likelihood, conditional probability, Markov chain | first lecture | @sec:probability |
@@ -79,8 +80,8 @@ covered.
 
 **How the work is organised.** All computation lives in a Python package (`src/solar_gjilan/`).
 Five Jupyter notebooks (00–04) tell the story step by step and are the detailed companion to this
-report: each section below names the notebook section it summarises. A two-page Streamlit app shows
-the results and the mathematics interactively. Following the course rules, existing libraries are
+report: each section below names the notebook section it summarises. A three-page Streamlit app shows
+the results and the mathematics interactively and carries the presentation. Following the course rules, existing libraries are
 used wherever they exist: pvlib for solar geometry and PV models [@anderson2023pvlib], SciPy for
 root finding, integration and optimisation [@virtanen2020scipy], scikit-learn for regression
 [@pedregosa2011sklearn]. The mathematics behind each library call is explained, and checked against
@@ -300,9 +301,10 @@ at 35° (25 °C) is **6,977 kWh**, +6.5 % above PVcalc, a gap explained in @se
 
 ![Error of the integration rules against the step: the exact case (slopes 1, 2, 4) and a real clear-sky power curve, where the kinks break the orders.](figures/fig12_integration_error.png){#fig:integration width=100%}
 
-## Optimal tilt: critical points and concavity {#sec:tilt}
+## Optimal tilt: a function study with the derivative {#sec:tilt}
 
-*Week 6: maximum and minimum values, concavity; week 7: optimization. Notebook 03 § 1–3.*
+*Weeks 2–5: continuity, derivatives, Mean Value Theorem; week 6: maximum and minimum values, concavity;
+week 7: curve sketching, optimization. Notebook 03 § 1–3.*
 
 The daily-mean rule of @sec:data is linear in the hourly values, so the yearly energy is a weighted
 sum with one weight per hour, $E(\beta) = \sum_t w_t\,P(t,\beta) = \mathbf w^\top\mathbf P(\beta)$.
@@ -315,17 +317,43 @@ constant, so the sum collapses to a closed form:
 
 $$E(\beta) = A\cos\beta + B\sin\beta + C, \qquad E'(\beta) = -A\sin\beta + B\cos\beta = 0 \iff \tan\beta^* = \frac{B}{A}.$$
 
-With $R = \sqrt{A^2 + B^2}$, $E = R\cos(\beta - \beta^*) + C$ and $E'' = -(E - C) < 0$: the curve is
-**concave**, so the critical point is the only maximum. For Gjilan $A = 4{,}385$, $B = 2{,}478$ kWh,
-so $\beta^* = 29.5°$.
+For Gjilan $A = 4{,}385$, $B = 2{,}478$ and $C = 1{,}953$ kWh, all positive, so $\beta^* = 29.5°$. The
+derivatives give every property of this function (@tbl:signs, @fig:study):
 
-**Result.** The best fixed tilt is **30°** with **6,996 kWh** per year, **10.4 % more than a flat
+- **Domain and sign.** The tilt runs from 0° (flat roof) to 90° (wall). $E$ is continuous on this closed
+  interval, so it has a maximum and a minimum (Extreme Value Theorem). Sine and cosine are not negative
+  there, so $E \ge C > 0$: no zeros.
+- **Monotonicity.** For $\beta < 90°$ the sign of $E'$ is the sign of $B/A - \tan\beta$, and $\tan\beta$ is increasing.
+  So $E' > 0$ before $\beta^*$ and $E' < 0$ after it. By the Mean Value Theorem $E$ is **increasing on
+  (0°, 29.5°)** and **decreasing on (29.5°, 90°)**.
+- **Maximum and minimum.** $\beta^*$ is therefore the only critical point and the global maximum,
+  $E(\beta^*) = \sqrt{A^2 + B^2} + C$ = 6,990 kWh. The minimum lies at an end of the domain:
+  $E(0°) = A + C$ = 6,338 and $E(90°) = B + C$ = 4,430 kWh, so it is the wall.
+- **Concavity.** $E'' = -A\cos\beta - B\sin\beta < 0$ on the whole domain: $E$ is **concave**. $E''$ first
+  becomes zero at $\beta^* + 90°$ = 119.5°, outside the domain, so there is **no inflection point**.
+
+| $\beta$ | 0° | (0°, 29.5°) | 29.5° | (29.5°, 90°) | 90° |
+|:-------------|:---------:|:-------------:|:--------------:|:-------------:|:--------------:|
+| $E'$ (kWh/°) | +43.2 | $+$ | 0 | $-$ | −76.5 |
+| $E''$ (kWh/°²) | −1.34 | $-$ | −1.53 | $-$ | −0.75 |
+| $E$ (kWh) | 6,338 | increasing | 6,990 (max) | decreasing | 4,430 (min) |
+
+: Sign table of $E(\beta) = A\cos\beta + B\sin\beta + C$ for 5 kWp facing south at 25 °C. The derivatives are per degree: the factor π/180 enters once in $E'$ and twice in $E''$. {#tbl:signs}
+
+![Function study of the yearly energy: E, E′ and E″ against tilt for the closed form (solid) and the hourly data (dashed). E rises where E′ is positive, peaks where E′ is zero and falls where E′ is negative.](figures/fig23_function_study.png){#fig:study width=75%}
+
+These properties are proved for the closed form. In the hourly calculation the clip adds small kinks, so there
+they were checked on the 1° grid instead: the curve also increases up to its maximum, decreases after
+it down to 4,540 kWh at 90°, and is concave.
+
+**Result.** On the hourly data the best fixed tilt is **30°** with **6,996 kWh** per year, **10.4 % more than a flat
 panel**. The maximum is very flat: every tilt from 21° to 39° is within 1 % of the best, and the
 35° reference loses only 0.3 %. The half-degree gap to the closed form is the clip (on 7.7 % of
 sun-up hours the sun is behind the panel). The best tilt per month runs from steep in winter to
 nearly flat in summer, but re-tilting twice a year gains only about 3 %. The optimum is below the
 latitude (42°) because most energy comes in summer, when the sun is high, and diffuse light favours
-flatter panels. Other sky models agree on the range: Hay–Davies 33°, PVGIS 35°; on clear days only
+flatter panels. The first degrees of tilt gain the most (43 kWh per degree at 0°), and a panel steeper
+than about 59–60° produces less than a flat one. Other sky models agree on the range: Hay–Davies 33°, PVGIS 35°; on clear days only
 39°.
 
 ![Optimal tilt: yearly energy against tilt with the closed form, the derivative E′ crossing zero, and the best tilt per month.](figures/fig14_tilt_optimization.png){#fig:tilt width=100%}
@@ -339,7 +367,8 @@ With the panel azimuth $\gamma$ the same weighted sum becomes a function of two 
 
 $$E(\beta,\gamma) = A\cos\beta + \sin\beta\,(B_1\cos\gamma + B_2\sin\gamma) + C = A\cos\beta + R\sin\beta\cos(\gamma - \gamma^*) + C,$$
 
-where the amplitude–phase identity (week 1) makes $\gamma^* = \operatorname{atan2}(B_2, B_1)$ the
+where the amplitude–phase identity (week 1) gives $R = \sqrt{B_1^2 + B_2^2}$ and makes
+$\gamma^* = \operatorname{atan2}(B_2, B_1)$ the
 energy-weighted direction of the beam light. The maximum was found on a 2° × 5° grid of all
 orientations and with `scipy.optimize.minimize` (L-BFGS-B, a bounded quasi-Newton method),
 including the cell temperature. At a maximum inside the domain the **gradient** is zero; the
@@ -527,7 +556,7 @@ year our total moves with PVGIS's (daily r = 0.990): the best year was 2011, the
   assumes the household uses at least as much as it produces; no maintenance or financing costs.
   The price × cost contour (@fig:payback) shows how the payback moves with these inputs.
 - **Syllabus coverage.** Weeks 11–13 (integration techniques, improper integrals, complex numbers,
-  areas and volumes) and the Mean Value Theorem are not used.
+  areas and volumes) are not used.
 
 # Conclusions and answer for households {#sec:conclusions}
 
@@ -546,9 +575,9 @@ against an independent reference. For a household in Gjilan:
 
 : Practical answers for a 5 kWp system in Gjilan. {#tbl:answers}
 
-The main mathematical lessons were that a derivative equal to zero marks the best tilt, the best
-direction and the time of maximum power, and the second derivative or Hessian proves it is a
-maximum. The flatness of that maximum, measured by the Hessian and the Taylor expansion, is the most
+The main mathematical lesson was that the derivative describes the whole function: its sign shows where
+the yearly energy rises and falls with the tilt, and its zero marks the best tilt, the best direction and
+the time of maximum power. The second derivative or Hessian proves that each is a maximum. The flatness of that maximum, measured by the Hessian and the Taylor expansion, is the most
 useful practical result: the exact angle matters much less than facing roughly south. Numerical
 methods need smooth functions to reach their textbook accuracy (kinks break the orders of
 Simpson's rule and of Taylor polynomials). Simple, explainable models were within a few percent of
@@ -581,10 +610,10 @@ The key numbers quoted in this report are checked against the JSON summaries by
 |---------------|---------------------------------------------|----------------------------------------|
 | 1 | trigonometric functions | 01 § 2; 02 § 1–2; 04 § 10 |
 | 1 | polynomial, rational, logarithmic functions | 02 § 3; 04 § 1, 18, 19 |
-| 2–3 | limits, asymptotes | 04 § 1, 19 |
-| 4–5 | derivatives, chain rule, implicit differentiation | 01 § 4; 03 § 2; 04 § 2, 12, 18, 26 |
+| 2–3 | limits, asymptotes; continuity | 04 § 1, 19; 03 § 2 |
+| 4–5 | derivatives, chain rule, implicit differentiation, Mean Value Theorem | 01 § 4; 03 § 2; 04 § 2, 12, 18, 26 |
 | 6 | Newton's method; linear approximation; L'Hôpital | 01 § 3; 04 § 3, 19, 20, 25 |
-| 6–7 | critical points, concavity, optimization | 03 § 1–3; 04 § 7, 11, 12, 14, 26 |
+| 6–7 | critical points, monotonicity, concavity, inflection, curve sketching, optimization | 03 § 1–3; 04 § 7, 11, 12, 14, 26 |
 | 8–9 | antiderivatives, Fundamental Theorem, numerical integration, series | 02 § 4–7; 04 § 4, 17, 19, 21, 28 |
 | learning outcome | differentials, Taylor expansion | 01 § 4; 04 § 6, 13, 22, 25, 27 |
 | first lecture | linear algebra | 02 § 1; 04 § 12 (Hessian eigenvalues) |
