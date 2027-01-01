@@ -9,11 +9,11 @@ Answer, with real data and course math implemented in Python:
 **How much electricity would solar panels produce on a house in Gjilan, and how should they be installed to produce the most?**
 
 ### Success criteria (project is "done" when)
-- [ ] Every number in the report is reproducible from code + cached data (`data/raw/`), offline.
-- [ ] Each math topic has: formula → code (library function where one exists) → check against known values → chart → interpretation.
-- [ ] Yearly kWh within ~5–10 % of the official PVGIS PVcalc estimate (differences explained).
-- [ ] Clear practical answer for households: yearly kWh for 5 kWp, best tilt/azimuth, payback years, bad-day frequency.
-- [ ] Report + slides + working code delivered.
+- [x] Every number in the report is reproducible from code + cached data (`data/raw/`), offline.
+- [x] Each math topic has: formula → code (library function where one exists) → check against known values → chart → interpretation.
+- [x] Yearly kWh within ~5–10 % of the official PVGIS PVcalc estimate (differences explained).
+- [x] Clear practical answer for households: yearly kWh for 5 kWp, best tilt/azimuth, payback years, bad-day frequency.
+- [ ] Report + slides + working code delivered (all built; open until the hand-in and the talk).
 
 ---
 

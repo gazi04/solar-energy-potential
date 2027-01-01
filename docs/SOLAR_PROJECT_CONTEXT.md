@@ -217,27 +217,28 @@ From a simplified clear-sky model computed during planning. Real PVGIS data will
 
 ---
 
-## 8. Suggested repository layout
+## 8. Repository layout
 
 ```
-solar-gjilan/
+solar_energy_potential_in_gjilan/
 ├── data/
-│   ├── raw/                 # PVGIS + Open-Meteo downloads (CSV/JSON)
-│   └── processed/
-├── notebooks/
-│   └── project.ipynb        # the step-by-step story, one section per math topic
-├── src/
-│   ├── download.py          # fetch + cache data once
-│   ├── sun.py               # declination, hour angle, elevation, sun vector, Newton sunrise
-│   ├── power.py             # incidence angle, POA irradiance, power
-│   ├── energy.py            # trapezoid/Simpson integration, daily/yearly kWh
-│   ├── optimize.py          # optimal tilt
-│   └── model.py             # normal-equation regression, sklearn comparison
+│   ├── raw/                 # PVGIS + Open-Meteo downloads (CSV/JSON + .meta.json)
+│   └── processed/           # hourly and daily tables, *_summary.json
+├── notebooks/               # 00–04, one per milestone; README.md = run guide + syllabus map
+├── src/solar_gjilan/        # package: config, download, data, sun, clean, derivatives, power, energy,
+│                            #   optimize, model, probability, temperature, orientation, payback, taylor, plots
+├── app/                     # Streamlit app: Results, Math, Presentation (English and Albanian)
+├── scripts/                 # figures, both report builds, preflight check
+├── tests/
 ├── reports/
-│   ├── report.pdf           # documentation
-│   ├── report_sq.docx       # academic report, Albanian, IMRaD (planned)
-│   └── slides.pdf
-├── requirements.txt
+│   ├── report.md → report.pdf   # main report (English)
+│   ├── report_sq.md             # text of the academic report (Albanian, IMRaD)
+│   ├── figures/
+│   └── slides/                  # HW1–HW4 and final (Marp)
+├── literature/              # sources for the academic report
+├── docs/                    # this file, ROADMAP.md, M6_QA.md, plans/
+├── Gazmend_Halili_Potenciali_Diellor_Gjilan.docx   # built from report_sq.md
+├── pyproject.toml, uv.lock
 └── README.md
 ```
 
